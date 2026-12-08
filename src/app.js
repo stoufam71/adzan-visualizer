@@ -3,8 +3,8 @@ import { landGrid } from './places.js';
 import { meccaDay, buildEvents } from './events.js';
 import { tally, verdict } from './verdict.js';
 import { spotCheck } from './spot-check.js';
-import { defaultLanguage, t } from './i18n.js';
-import { createGlobe } from './globe.js';
+import { defaultLanguage, prayerName, t } from './i18n.js';
+import { createGlobe, PRAYER_RGB } from './globe.js';
 import { createClock, DAY_MINUTES } from './playback.js';
 
 const METHOD = 'Muslim World League';
@@ -65,6 +65,13 @@ function render() {
   document.title = t(lang, 'title');
   for (const el of document.querySelectorAll('[data-i18n]')) el.textContent = t(lang, el.dataset.i18n);
   $('assumption').textContent = t(lang, 'assumption', spacing, METHOD, day.date);
+  $('legend').replaceChildren(...Object.entries(PRAYER_RGB).map(([prayer, rgb]) => {
+    const key = document.createElement('span');
+    const swatch = document.createElement('i');
+    swatch.style.background = `rgb(${rgb})`;
+    key.append(swatch, prayerName(lang, prayer));
+    return key;
+  }));
   renderPanel();
   renderVerdict();
   renderSpot();
@@ -88,7 +95,7 @@ let last = performance.now();
 function frame(now) {
   const { crossed, ended } = clock.tick(now - last);
   last = now;
-  for (const e of crossed) globe.addLight(e.place, now);
+  for (const e of crossed) globe.addLight(e.place, now, e.prayer);
   globe.advanceLights(now);
   globe.applyCamera(clock.minute, now); // keeps running while paused so the camera can ease back
   globe.setSun(atMinute(clock.minute));

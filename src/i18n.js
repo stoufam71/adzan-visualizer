@@ -6,7 +6,7 @@ const prayers = {
 };
 const locale = { en: 'en-US', id: 'id-ID' };
 const num = (lang, n) => n.toLocaleString(locale[lang]);
-const prayerName = (lang, p) => prayers[lang][String(p).toLowerCase()] ?? String(p);
+export const prayerName = (lang, p) => prayers[lang][String(p).toLowerCase()] ?? String(p);
 const minutes = (lang, n) => (lang === 'id' ? `${num(lang, n)} menit` : `${num(lang, n)} ${n === 1 ? 'minute' : 'minutes'}`);
 const diffList = (lang, diffs) =>
   diffs.map((d) => `${d.city} ${prayerName(lang, d.prayer)} (${minutes(lang, d.minutes)})`).join(', ');

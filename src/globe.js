@@ -7,6 +7,8 @@ const LIFE_MS = 2000;
 const EARTH_RADIUS_M = 6_371_000; // globe.gl altitudes are in Earth radii
 const LIGHT_ALT = 400_000 / EARTH_RADIUS_M;
 const FOLLOW_ALT = FOLLOW_ALTITUDE_M / EARTH_RADIUS_M;
+// Light colour per prayer as 'r,g,b': cool before dawn and after dusk, warm by day, pink at sunset.
+export const PRAYER_RGB = { fajr: '64,224,255', dhuhr: '255,235,59', asr: '255,152,0', maghrib: '255,79,163', isha: '167,139,250' };
 const EARTH_IMAGE = 'https://cdn.jsdelivr.net/npm/three-globe@2.45.7/example/img/earth-blue-marble.jpg'; // NASA Blue Marble, public domain
 
 /**
@@ -47,11 +49,12 @@ export function createGlobe(containerId) {
     sunLight.position.set(p.x, p.y, p.z); // a directional light only uses the direction to its target, the origin
   }
 
-  let live = []; // { lat, lon, born, alt, color }
+  let live = []; // { lat, lon, born, rgb, alt, color }
 
-  /** Raises a green light at {lat, lon}, born at real time nowMs (default: now). */
-  function addLight({ lat, lon }, nowMs = performance.now()) {
-    live.push({ lat, lon, born: nowMs, alt: 0, color: 'rgba(34,255,102,1)' });
+  /** Raises a light in the colour of `prayer` at {lat, lon}, born at real time nowMs. */
+  function addLight({ lat, lon }, nowMs, prayer) {
+    const rgb = PRAYER_RGB[prayer];
+    live.push({ lat, lon, born: nowMs, rgb, alt: 0, color: `rgba(${rgb},1)` });
   }
 
   /** Animates live lights to real time nowMs (rise 0.5 s, gone by 2 s) and drops dead ones. */
@@ -62,7 +65,7 @@ export function createGlobe(containerId) {
       l.alt = LIGHT_ALT * Math.max(0.01, Math.min(1, age / RISE_MS));
       // Alpha in tenths: three-globe makes one material per distinct colour string.
       const alpha = age < RISE_MS ? 1 : Math.ceil(10 * (1 - (age - RISE_MS) / (LIFE_MS - RISE_MS))) / 10;
-      l.color = `rgba(34,255,102,${alpha})`;
+      l.color = `rgba(${l.rgb},${alpha})`;
     }
     viewer.pointsData(live);
   }
