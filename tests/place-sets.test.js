@@ -24,6 +24,10 @@ test('a latitude of 95 throws', () => {
   assert.throws(() => mosquePlaces(file({ places: [95, 10] })), /places/);
 });
 
+test('a non-numeric coordinate throws', () => {
+  for (const bad of [null, true, '', '12']) assert.throws(() => mosquePlaces(file({ places: [bad, 10] })), /places/, String(bad));
+});
+
 test('a missing snapshot throws, naming the field', () => {
   const { snapshot, ...rest } = file();
   assert.throws(() => mosquePlaces(rest), /snapshot/);

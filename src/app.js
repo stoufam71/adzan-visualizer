@@ -12,7 +12,8 @@ import { createClock, DAY_MINUTES } from './playback.js';
 const METHOD = 'Muslim World League';
 const $ = (id) => document.getElementById(id);
 const ui = { speed: $('speed'), set: $('set'), spacing: $('spacing'), lang: $('lang'), play: $('play'), reset: $('reset') };
-const SET_KEYS = ['mosques', 2, 5, 10]; // summary order: Mosques, then the land grid at each spacing
+const GRID_SPACINGS = [2, 5, 10];
+const SET_KEYS = ['mosques', ...GRID_SPACINGS]; // summary order
 
 let lang = defaultLanguage(navigator.language);
 let spot = { status: 'checking' };
@@ -81,9 +82,10 @@ function render() {
   document.documentElement.lang = lang;
   document.title = t(lang, 'title');
   for (const el of document.querySelectorAll('[data-i18n]')) el.textContent = t(lang, el.dataset.i18n);
-  $('spacingLabel').hidden = ui.set.value === 'mosques';
-  $('assumption').textContent = activeKey() !== 'mosques' ? t(lang, 'assumption', activeKey(), METHOD, day.date)
-    : mosqueInfo ? t(lang, 'assumptionMosques', mosqueInfo.mosqueCount, mosqueInfo.snapshot, METHOD, day.date) : '';
+  const key = activeKey();
+  $('spacingLabel').hidden = key === 'mosques';
+  if (key !== 'mosques') $('assumption').textContent = t(lang, 'assumption', key, METHOD, day.date);
+  else $('assumption').textContent = mosqueInfo ? t(lang, 'assumptionMosques', mosqueInfo.mosqueCount, mosqueInfo.snapshot, METHOD, day.date) : '';
   renderPanel();
   renderVerdict();
   renderSpot();
@@ -91,8 +93,9 @@ function render() {
 
 // Restarts the day with the selected place set.
 function start() {
-  ({ counts } = sets[activeKey()]);
-  clock = createClock(sets[activeKey()].events, day.t0);
+  const set = sets[activeKey()];
+  ({ counts } = set);
+  clock = createClock(set.events, day.t0);
   clock.speed = Number(ui.speed.value);
   globe.clearLights();
   render();
@@ -109,7 +112,7 @@ function frame(now) {
   const { crossed, ended } = clock.tick(now - last);
   last = now;
   globe.advanceLights(now); // first, so lights that just died free their slots
-  for (const e of pickEvenly(crossed, globe.freeLights())) globe.addLight(e.place, now);
+  if (crossed.length) for (const e of pickEvenly(crossed, globe.freeLights())) globe.addLight(e.place, now);
   globe.applyCamera(clock.minute, now); // keeps running while paused so the camera can ease back
   if (ended) render();
   else if (Math.floor(clock.minute) !== shownMinute) renderPanel();
@@ -156,7 +159,7 @@ try {
   mosqueInfo = { mosqueCount: mosques.mosqueCount, snapshot: mosques.snapshot };
   const pause = () => new Promise((r) => setTimeout(r)); // lets the loading text and globe paint between slices
   sets.mosques = await buildEventsSliced(mosques.places, day, { pause });
-  for (const s of [2, 5, 10]) sets[s] = await buildEventsSliced(landGrid(land, s), day, { pause });
+  for (const s of GRID_SPACINGS) sets[s] = await buildEventsSliced(landGrid(land, s), day, { pause });
   for (const el of Object.values(ui)) el.disabled = false;
   $('loading').hidden = true;
   start();

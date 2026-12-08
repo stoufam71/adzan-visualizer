@@ -1,6 +1,6 @@
 // Builds data/mosques.json and data/mosques.LICENSE.md from OpenStreetMap via public Overpass mirrors.
 // Run once: node tools/build-mosques.mjs   (raw responses are cached in tools/.overpass-cache/, not committed)
-import { mkdirSync, readFileSync, writeFileSync, existsSync, statSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync, statSync } from 'node:fs';
 import { fetchTiles, snapshotDate, dedupe, groupMosques } from './mosque-cells.js';
 
 const ENDPOINTS = [
@@ -16,7 +16,13 @@ const out = name => new URL(`../data/${name}`, import.meta.url);
 
 mkdirSync(cacheDir, { recursive: true });
 const cache = {
-  get: key => (existsSync(new URL(`${key}.json`, cacheDir)) ? JSON.parse(readFileSync(new URL(`${key}.json`, cacheDir))) : undefined),
+  get: key => {
+    try {
+      return JSON.parse(readFileSync(new URL(`${key}.json`, cacheDir)));
+    } catch {
+      return undefined; // missing, or truncated by an interrupted run: fetch it again
+    }
+  },
   set: (key, json) => writeFileSync(new URL(`${key}.json`, cacheDir), JSON.stringify(json)),
 };
 

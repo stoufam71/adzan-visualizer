@@ -15,12 +15,30 @@ const times = ({ lat, lon }) => DATES.flatMap(([m, d]) => {
   const pt = prayerTimes(new Coordinates(lat, lon), YEAR, m, d, true);
   return KEYS.map(k => pt[k].getTime());
 });
-const within60s = (a, b) => times(a).every((t, i) => { const u = times(b)[i]; return Number.isNaN(t) || Number.isNaN(u) || Math.abs(t - u) <= 60000; });
+const within60s = (a, b) => {
+  const tb = times(b);
+  return times(a).every((t, i) => Number.isNaN(t) || Number.isNaN(tb[i]) || Math.abs(t - tb[i]) <= 60000);
+};
 
 test('a node and a way centre 20 m apart are one mosque; 200 m apart they are two', () => {
   const node = { type: 'node', id: 1, lat: 10, lon: 20 };
   assert.equal(dedupe([node, { type: 'way', id: 2, center: { lat: 10 + M20, lon: 20 } }]).length, 1);
   assert.equal(dedupe([node, { type: 'way', id: 2, center: { lat: 10 + M200, lon: 20 } }]).length, 2);
+});
+
+test('far from the prime meridian, two elements 45 m apart north-south are one mosque', () => {
+  const M45 = 45 / 111195;
+  // At 60N 177E a 45 m step north moves lon*cos(lat) by over two 0.0005-degree buckets.
+  assert.equal(dedupe([{ type: 'node', id: 1, lat: 60, lon: 177 }, { type: 'node', id: 2, lat: 60 + M45, lon: 177 }]).length, 1);
+  assert.equal(dedupe([{ type: 'node', id: 1, lat: -60, lon: -177 }, { type: 'node', id: 2, lat: -60 - M45, lon: -177 }]).length, 1);
+});
+
+test('a chain of elements 30 m apart merges into one mosque at their mean position', () => {
+  const M30 = 30 / 111195;
+  const chain = [0, 1, 2].map(i => ({ type: 'node', id: i, lat: 10 + i * M30, lon: 20 }));
+  const merged = dedupe(chain);
+  assert.equal(merged.length, 1);
+  assert.ok(Math.abs(merged[0].lat - (10 + M30)) < 1e-12 && merged[0].lon === 20);
 });
 
 test('the same element from two overlapping tiles counts once', () => {
@@ -100,4 +118,33 @@ test('a cached tile is not fetched again', async () => {
 
 test('the snapshot date is the oldest base timestamp across responses', () => {
   assert.equal(snapshotDate([ok('2026-12-08T06:58:57Z'), ok('2026-12-07T23:10:00Z'), ok('2026-12-08T01:00:00Z')]), '2026-12-07');
+});
+
+test('a tile at the smallest size that fails on every endpoint stops the build', async () => {
+  const cache = { get: () => undefined, set: () => assert.fail('no write') };
+  await assert.rejects(
+    fetchTiles([[0, 0, 0.5, 0.5]], { fetchTile: async () => { throw new Error('HTTP 504'); }, cache, endpoints: ['a', 'b'], sleep: async () => {} }),
+    /failed on every endpoint/,
+  );
+});
+
+test('a failed endpoint is followed by the next one after a backoff pause', async () => {
+  const stored = new Map();
+  const cache = { get: k => stored.get(k), set: (k, v) => stored.set(k, v) };
+  let pauses = 0;
+  const fetchTile = async (endpoint) => { if (endpoint === 'a') throw new Error('HTTP 504'); return ok('2026-12-08T06:00:00Z'); };
+  const responses = await fetchTiles([[0, 0, 30, 30]], { fetchTile, cache, endpoints: ['a', 'b'], sleep: async () => { pauses++; } });
+  assert.equal(responses.length, 1);
+  assert.equal(pauses, 1);
+  assert.equal(stored.size, 1);
+});
+
+test('a response without a base timestamp is a failed tile, not cached', async () => {
+  const stored = new Map();
+  const cache = { get: k => stored.get(k), set: (k, v) => stored.set(k, v) };
+  let calls = 0;
+  const fetchTile = async () => (++calls === 1 ? { elements: [] } : ok('2026-12-08T06:00:00Z'));
+  const responses = await fetchTiles([[0, 0, 30, 30]], { fetchTile, cache, endpoints: ['a'], sleep: async () => {} });
+  assert.equal(responses.length, 1);
+  assert.equal(responses[0].osm3s.timestamp_osm_base, '2026-12-08T06:00:00Z');
 });

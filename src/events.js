@@ -2,7 +2,7 @@ import { CalculationMethod, Coordinates, HighLatitudeRule, PrayerTimes, Rounding
 
 const MECCA = new Coordinates(21.4225, 39.8262);
 const PRAYERS = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
-const IN_ORDER = ['fajr', 'sunrise', 'dhuhr', 'asr', 'maghrib', 'isha'];
+export const IN_ORDER = ['fajr', 'sunrise', 'dhuhr', 'asr', 'maghrib', 'isha'];
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 // exact: keep seconds instead of rounding to the nearest minute.
@@ -22,10 +22,9 @@ export function meccaDay(now) {
   return { date, t0: prayerTimes(MECCA, ...parts(date)).fajr };
 }
 
-// Prayer events in [t0, t0 + 24h), sorted by time, plus per-minute counts since t0.
-export function buildEvents(places, { date, t0 }) {
+// Pushes each place's prayer events in [t0, t0 + 24h) onto `events`, unsorted.
+function collectEvents(places, { date, t0 }, events) {
   const [y, m, d] = parts(date);
-  const events = [];
   for (const place of places) {
     const coords = new Coordinates(place.lat, place.lon);
     // A place far east or west of Mecca has window prayers on its D-1 or D+1.
@@ -40,10 +39,21 @@ export function buildEvents(places, { date, t0 }) {
       }
     }
   }
+}
+
+// Sorts events by time (stable, so equal times keep place order) and counts them per minute since t0.
+function finish(events, t0) {
   events.sort((a, b) => a.time - b.time);
   const counts = new Uint16Array(1440);
   for (const e of events) counts[Math.floor((e.time - t0) / 60000)]++;
   return { events, counts };
+}
+
+// Prayer events in [t0, t0 + 24h), sorted by time, plus per-minute counts since t0.
+export function buildEvents(places, day) {
+  const events = [];
+  collectEvents(places, day, events);
+  return finish(events, day.t0);
 }
 
 /**
@@ -52,13 +62,9 @@ export function buildEvents(places, { date, t0 }) {
  */
 export async function buildEventsSliced(places, day, { slice = 5000, pause }) {
   const events = [];
-  const counts = new Uint16Array(1440);
   for (let i = 0; i < places.length; i += slice) {
     if (i > 0) await pause();
-    const part = buildEvents(places.slice(i, i + slice), day);
-    for (let k = 0; k < counts.length; k++) counts[k] += part.counts[k];
-    for (const e of part.events) events.push(e);
+    collectEvents(places.slice(i, i + slice), day, events);
   }
-  events.sort((a, b) => a.time - b.time); // stable, so equal times keep place order as in buildEvents
-  return { events, counts };
+  return finish(events, day.t0);
 }

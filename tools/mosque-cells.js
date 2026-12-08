@@ -1,18 +1,18 @@
 // Offline mosque snapshot logic: tiled Overpass fetching, de-duplication and grouping. Pure apart from injected I/O.
 import { Coordinates } from '../vendor/adhan.esm.js';
-import { prayerTimes } from '../src/events.js';
+import { prayerTimes, IN_ORDER } from '../src/events.js';
 
 const SAME_MOSQUE_M = 50;
-const BUCKET_DEG = 0.0005; // about 55 m, so a 50 m neighbour is always in the 3x3 block around a point
+const BUCKET_DEG = 0.0005; // about 55 m of latitude, so a 50 m neighbour is at most one row away
 const START_CELL_DEG = 0.25;
 const MIN_CELL_DEG = 0.01;
 const BOUND_MS = 60000;
 const REF_DATES = [[3, 20], [6, 21], [9, 22], [12, 21]]; // equinoxes and solstices
-const KEYS = ['fajr', 'sunrise', 'dhuhr', 'asr', 'maghrib', 'isha'];
 const M_PER_DEG = 111195;
 
 // A tile fails on a runtime-error remark: Overpass then answers 200 with a truncated element list.
-const tileFailed = json => !Array.isArray(json?.elements) || /error/i.test(json.remark ?? '');
+const tileFailed = json =>
+  !Array.isArray(json?.elements) || typeof json.osm3s?.timestamp_osm_base !== 'string' || /error/i.test(json.remark ?? '');
 
 const splitTile = ([s, w, n, e]) => {
   const ms = (s + n) / 2, mw = (w + e) / 2;
@@ -39,7 +39,7 @@ export async function fetchTiles(tiles, { fetchTile, cache, endpoints, sleep, at
       } catch (err) {
         log(`tile ${key}: ${err.message} (${endpoint})`);
       }
-      await sleep(Math.min(30000, 1000 * 2 ** a)); // mirror load comes and goes, so retry before splitting
+      if (a < attempts - 1) await sleep(Math.min(30000, 1000 * 2 ** a)); // mirror load comes and goes, so retry before splitting
     }
     if (json) responses.push(json);
     else if (tile[2] - tile[0] > minTileDeg) queue.push(...splitTile(tile));
@@ -65,11 +65,12 @@ export function dedupe(elements) {
   const parent = pts.map((_, i) => i);
   const root = i => { while (parent[i] !== i) i = parent[i] = parent[parent[i]]; return i; };
   // shortcut: x ignores the antimeridian wrap, so two elements 50 m apart across it stay separate; negligible.
-  const cellOf = p => [Math.floor(p.lat / BUCKET_DEG), Math.floor((p.lon * Math.cos(p.lat * Math.PI / 180)) / BUCKET_DEG)];
   const buckets = new Map();
   pts.forEach((p, i) => {
-    const [y, x] = cellOf(p);
-    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+    const y = Math.floor(p.lat / BUCKET_DEG), x = Math.floor(p.lon / BUCKET_DEG);
+    // A longitude bucket narrows to BUCKET_DEG * cos(lat) metres-wise, so 50 m spans up to 1/cos(lat) buckets.
+    const reach = Math.ceil(1 / Math.cos(Math.min(89.9, Math.abs(p.lat) + 0.01) * Math.PI / 180));
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -reach; dx <= reach; dx++) {
       for (const j of buckets.get(`${y + dy},${x + dx}`) ?? []) if (metres(p, pts[j]) <= SAME_MOSQUE_M) parent[root(i)] = root(j);
     }
     const k = `${y},${x}`;
@@ -96,11 +97,11 @@ function refTimes({ lat, lon }, year) {
   const coords = new Coordinates(lat, lon);
   return REF_DATES.flatMap(([m, d]) => {
     const pt = prayerTimes(coords, year, m, d, true);
-    return KEYS.map(k => pt[k].getTime());
+    return IN_ORDER.map(k => pt[k].getTime());
   });
 }
 
-// Largest gap in ms between two time lists; pairs with a missing time are skipped (R6 drops those places).
+// Largest gap in ms between two time lists; pairs with a missing time are skipped, since buildEvents drops such places.
 function worstGap(a, b) {
   let worst = 0;
   for (let i = 0; i < a.length; i++) {
@@ -131,7 +132,8 @@ export function groupMosques(mosques, year) {
     for (const cell of buckets.values()) {
       const place = { lat: round4(mean(cell, 'lat')), lon: round4(mean(cell, 'lon')) };
       const t = refTimes(place, year);
-      const gap = Math.max(...cell.map(m => worstGap(m.times, t)));
+      let gap = 0;
+      for (const m of cell) gap = Math.max(gap, worstGap(m.times, t));
       if (gap <= BOUND_MS) {
         places.push(place);
         cells[size] = (cells[size] ?? 0) + 1;

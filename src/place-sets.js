@@ -10,7 +10,7 @@ export function mosquePlaces(data) {
   const places = [];
   for (let i = 0; i < flat.length; i += 2) {
     const lat = flat[i], lon = flat[i + 1];
-    if (!(Math.abs(lat) <= 90 && Math.abs(lon) <= 180)) fail('places'); // also rejects non-numbers
+    if (typeof lat !== 'number' || typeof lon !== 'number' || !(Math.abs(lat) <= 90 && Math.abs(lon) <= 180)) fail('places');
     places.push({ lat, lon });
   }
   return { places, mosqueCount: data.mosqueCount, snapshot: data.snapshot };
