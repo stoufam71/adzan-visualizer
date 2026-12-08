@@ -12,6 +12,11 @@
        if it fails to load, Globe stays undefined and app.js shows the load error. -->
   <script defer src="vendor/globe.gl.min.js"></script>
   <script type="module" src="src/app.js"></script>
+  <!-- Vercel Speed Insights -->
+  <script>
+    window.si = window.si || function () { (window.siq = window.siq || []).push(arguments); };
+  </script>
+  <script defer src="/_vercel/speed-insights/script.js"></script>
 </head>
 <body>
 <main>
