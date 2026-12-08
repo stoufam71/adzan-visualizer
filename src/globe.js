@@ -72,23 +72,24 @@ export function createGlobe(containerId) {
     }
   }
 
-  // Canvas input feeds the follow state machine.
+  // Canvas input feeds the follow state machine. Native pointer events see every gesture,
+  // including Ctrl/Shift drags and touch, which Cesium's handler keys by modifier.
   let lastInputMs = null;
-  let pressed = false;
+  const pressed = new Set(); // pointer ids currently down on the canvas
   const onInput = () => { lastInputMs = performance.now(); };
-  const handler = new C.ScreenSpaceEventHandler(viewer.scene.canvas);
-  const T = C.ScreenSpaceEventType;
-  for (const t of [T.LEFT_DOWN, T.RIGHT_DOWN, T.MIDDLE_DOWN]) handler.setInputAction(() => { pressed = true; onInput(); }, t);
-  for (const t of [T.LEFT_UP, T.RIGHT_UP, T.MIDDLE_UP]) handler.setInputAction(() => { pressed = false; onInput(); }, t);
-  for (const t of [T.WHEEL, T.PINCH_START, T.PINCH_MOVE, T.PINCH_END]) handler.setInputAction(onInput, t);
-  handler.setInputAction(() => { if (pressed) onInput(); }, T.MOUSE_MOVE);
+  const canvas = viewer.scene.canvas;
+  canvas.addEventListener('pointerdown', (e) => { pressed.add(e.pointerId); onInput(); });
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+    canvas.addEventListener(type, (e) => { if (pressed.delete(e.pointerId)) onInput(); });
+  }
+  canvas.addEventListener('wheel', onInput, { passive: true });
 
   let easeFrom = null; // camera pose captured when Easing began
   let easeFor = null; // the input whose idle period easeFrom belongs to
 
   /** Points the camera for simulated minute simMinute at real time nowMs; returns the follow mode. */
   function applyCamera(simMinute, nowMs = performance.now()) {
-    const { mode, ease } = followState(lastInputMs, nowMs);
+    const { mode, ease } = followState(lastInputMs, nowMs, pressed.size > 0);
     if (mode === 'Easing' && easeFor !== lastInputMs) {
       easeFor = lastInputMs;
       const p = camera.positionCartographic;

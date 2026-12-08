@@ -13,11 +13,13 @@ export function targetLongitude(simMinute) {
 }
 
 /**
- * Follow state from the time of the last canvas input (null if none yet) and the current time, both in ms.
+ * Follow state from the time of the last canvas input (null if none yet), the current time (both in ms),
+ * and whether a pointer is still pressed on the globe (a held press never hands control back).
  * Returns { mode: 'Following' | 'UserControl' | 'Easing', ease } where ease (0..1) blends the
  * pose captured when easing began (0) toward the follow target (1).
  */
-export function followState(lastInputMs, nowMs) {
+export function followState(lastInputMs, nowMs, pressed = false) {
+  if (pressed) return { mode: 'UserControl', ease: 0 };
   if (lastInputMs == null) return { mode: 'Following', ease: 1 };
   const idle = nowMs - lastInputMs;
   if (idle < IDLE_MS) return { mode: 'UserControl', ease: 0 };

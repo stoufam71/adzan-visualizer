@@ -43,8 +43,13 @@ test('input during Easing returns to UserControl', () => {
   assert.equal(followState(t, t).mode, 'UserControl');
 });
 
-test('drag with inputs at 0 s and 6 s is still UserControl at 7 s', () => {
-  assert.equal(followState(6000, 7000).mode, 'UserControl');
+test('a press held still for a minute stays UserControl', () => {
+  assert.deepEqual(followState(0, 60000, true), { mode: 'UserControl', ease: 0 });
+});
+
+test('after release the 5 s idle counts from the release input', () => {
+  assert.equal(followState(60000, 64000, false).mode, 'UserControl');
+  assert.equal(followState(60000, 65000 + EASE_MS / 2, false).mode, 'Easing');
 });
 
 test('lerpAngleDeg takes the short way across the antimeridian', () => {

@@ -63,7 +63,7 @@ html, body {
   padding: 16px 20px;
   border: 2px solid #22ff66;
 }
-#verdict[hidden] { display: none; }
+#verdict[hidden], #silent[hidden] { display: none; }
 #verdict p { margin: 4px 0; }
 #verdictHeadline { font-size: 24px; font-weight: bold; }
 #verdict.false { border-color: #ff6b5a; }
