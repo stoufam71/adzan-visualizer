@@ -1,83 +1,60 @@
-// Cesium globe, pooled green adzan lights and the sun-following camera. Uses the global `Cesium` (CDN).
+// globe.gl globe, green adzan lights and the sun-following camera. Uses the global `Globe`, set by index.html from the CDN.
 import { MECCA, FOLLOW_ALTITUDE_M, targetLongitude, followState, lerpAngleDeg } from './camera-follow.js';
 
 const RISE_MS = 500;
 const LIFE_MS = 2000;
-const LIGHT_HEIGHT_M = 400_000;
-const GREEN = '#22ff66';
+const EARTH_RADIUS_M = 6_371_000; // globe.gl altitudes are in Earth radii
+const LIGHT_ALT = 400_000 / EARTH_RADIUS_M;
+const FOLLOW_ALT = FOLLOW_ALTITUDE_M / EARTH_RADIUS_M;
+const EARTH_IMAGE = 'https://cdn.jsdelivr.net/npm/three-globe@2.45.7/example/img/earth-blue-marble.jpg'; // NASA Blue Marble, public domain
 
 /**
- * Creates the viewer in the element with id `containerId`.
+ * Creates the globe in the element with id `containerId`.
  * Returns { viewer, addLight, advanceLights, clearLights, applyCamera }.
  */
 export function createGlobe(containerId) {
-  const C = window.Cesium;
-  const viewer = new C.Viewer(containerId, {
-    baseLayer: C.ImageryLayer.fromProviderAsync(
-      C.TileMapServiceImageryProvider.fromUrl(C.buildModuleUrl('Assets/Textures/NaturalEarthII')),
-    ),
-    geocoder: false,
-    baseLayerPicker: false,
-    timeline: false,
-    animation: false,
-    homeButton: false,
-    sceneModePicker: false,
-    navigationHelpButton: false,
-    infoBox: false,
-    selectionIndicator: false,
-    fullscreenButton: false,
-  });
-  const { camera } = viewer;
-  const lines = viewer.scene.primitives.add(new C.PolylineCollection());
-  const pool = []; // { line, lat, lon, born, alive }
+  const el = document.getElementById(containerId);
+  const viewer = new window.Globe(el)
+    .globeImageUrl(EARTH_IMAGE)
+    .pointLng('lon')
+    .pointAltitude('alt')
+    .pointColor('color')
+    .pointRadius(0.6)
+    .pointsTransitionDuration(0);
+  const fit = () => viewer.width(el.clientWidth).height(el.clientHeight);
+  fit();
+  window.addEventListener('resize', fit);
+
+  let live = []; // { lat, lon, born, alt, color }
 
   /** Raises a green light at {lat, lon}, born at real time nowMs (default: now). */
   function addLight({ lat, lon }, nowMs = performance.now()) {
-    let light = pool.find((l) => !l.alive);
-    if (!light) {
-      const material = C.Material.fromType('PolylineGlow', { color: C.Color.fromCssColorString(GREEN), glowPower: 0.25 });
-      light = { line: lines.add({ width: 8, material }) };
-      pool.push(light);
-    }
-    Object.assign(light, { lat, lon, born: nowMs, alive: true, risen: false });
-    drawLight(light, 0);
+    live.push({ lat, lon, born: nowMs, alt: 0, color: 'rgba(34,255,102,1)' });
   }
 
-  function drawLight(light, age) {
-    if (!light.risen) { // geometry is fixed once fully risen; only the alpha changes after that
-      const h = LIGHT_HEIGHT_M * Math.max(0.01, Math.min(1, age / RISE_MS));
-      light.line.positions = C.Cartesian3.fromDegreesArrayHeights([light.lon, light.lat, 0, light.lon, light.lat, h]);
-      light.risen = age >= RISE_MS;
-    }
-    light.line.material.uniforms.color.alpha = age < RISE_MS ? 1 : 1 - (age - RISE_MS) / (LIFE_MS - RISE_MS);
-    light.line.show = true;
-  }
-
-  /** Animates live lights to real time nowMs (rise 0.5 s, gone by 2 s) and recycles dead ones. */
+  /** Animates live lights to real time nowMs (rise 0.5 s, gone by 2 s) and drops dead ones. */
   function advanceLights(nowMs = performance.now()) {
-    for (const light of pool) {
-      if (!light.alive) continue;
-      const age = nowMs - light.born;
-      if (age >= LIFE_MS) {
-        light.alive = false;
-        light.line.show = false;
-      } else drawLight(light, age);
+    live = live.filter((l) => nowMs - l.born < LIFE_MS);
+    for (const l of live) {
+      const age = nowMs - l.born;
+      l.alt = LIGHT_ALT * Math.max(0.01, Math.min(1, age / RISE_MS));
+      // Alpha in tenths: three-globe makes one material per distinct colour string.
+      const alpha = age < RISE_MS ? 1 : Math.ceil(10 * (1 - (age - RISE_MS) / (LIFE_MS - RISE_MS))) / 10;
+      l.color = `rgba(34,255,102,${alpha})`;
     }
+    viewer.pointsData(live);
   }
 
   function clearLights() {
-    for (const light of pool) {
-      light.alive = false;
-      light.line.show = false;
-    }
+    live = [];
+    viewer.pointsData(live);
   }
 
-  // Canvas input feeds the follow state machine. Native pointer events see every gesture,
-  // including Ctrl/Shift drags and touch, which Cesium's handler keys by modifier.
+  // Canvas input feeds the follow state machine: pointer down/up (mouse and touch) and wheel.
   let lastInputMs = null;
   const pressed = new Set(); // pointer ids currently down on the canvas
   const onInput = () => { lastInputMs = performance.now(); };
-  const canvas = viewer.scene.canvas;
+  const canvas = viewer.renderer().domElement;
   canvas.addEventListener('pointerdown', (e) => { pressed.add(e.pointerId); onInput(); });
   for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
     canvas.addEventListener(type, (e) => { if (pressed.delete(e.pointerId)) onInput(); });
@@ -92,26 +69,25 @@ export function createGlobe(containerId) {
     const { mode, ease } = followState(lastInputMs, nowMs, pressed.size > 0);
     if (mode === 'Easing' && easeFor !== lastInputMs) {
       easeFor = lastInputMs;
-      const p = camera.positionCartographic;
-      easeFrom = { lon: C.Math.toDegrees(p.longitude), lat: C.Math.toDegrees(p.latitude), height: p.height,
-        heading: camera.heading, pitch: camera.pitch, roll: camera.roll };
+      easeFrom = viewer.pointOfView();
     }
     if (mode === 'UserControl') return mode;
 
-    const lon = targetLongitude(simMinute);
+    const lng = targetLongitude(simMinute);
     if (mode === 'Following') {
-      camera.setView({ destination: C.Cartesian3.fromDegrees(lon, MECCA.lat, FOLLOW_ALTITUDE_M) });
+      viewer.pointOfView({ lat: MECCA.lat, lng, altitude: FOLLOW_ALT });
       return mode;
     }
+    // The orbit camera always looks at the globe's centre, so only position eases (no heading, pitch or roll).
     const lerp = (a, b) => a + (b - a) * ease;
-    const rad = (a, b) => C.Math.toRadians(lerpAngleDeg(C.Math.toDegrees(a), C.Math.toDegrees(b), ease));
-    camera.setView({
-      destination: C.Cartesian3.fromDegrees(lerpAngleDeg(easeFrom.lon, lon, ease), lerp(easeFrom.lat, MECCA.lat), lerp(easeFrom.height, FOLLOW_ALTITUDE_M)),
-      orientation: { heading: rad(easeFrom.heading, 0), pitch: lerp(easeFrom.pitch, -C.Math.PI_OVER_TWO), roll: rad(easeFrom.roll, 0) },
+    viewer.pointOfView({
+      lat: lerp(easeFrom.lat, MECCA.lat),
+      lng: lerpAngleDeg(easeFrom.lng, lng, ease),
+      altitude: lerp(easeFrom.altitude, FOLLOW_ALT),
     });
     return mode;
   }
 
-  camera.setView({ destination: C.Cartesian3.fromDegrees(MECCA.lon, MECCA.lat, FOLLOW_ALTITUDE_M) });
+  viewer.pointOfView({ lat: MECCA.lat, lng: MECCA.lon, altitude: FOLLOW_ALT });
   return { viewer, addLight, advanceLights, clearLights, applyCamera };
 }

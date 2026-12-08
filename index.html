@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Adzan every minute?</title>
   <link rel="icon" href="data:," />
-  <link href="https://cesium.com/downloads/cesiumjs/releases/1.113/Build/Cesium/Widgets/widgets.css" rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
-  <script>
-    window.CESIUM_BASE_URL = "https://cesium.com/downloads/cesiumjs/releases/1.113/Build/Cesium/";
+  <!-- Runs before app.js (module scripts run in order); if the CDN fails, Globe stays undefined and app.js shows the load error. -->
+  <script type="module">
+    import Globe from 'https://esm.sh/globe.gl@2.46.2';
+    window.Globe = Globe;
   </script>
-  <script src="https://cesium.com/downloads/cesiumjs/releases/1.113/Build/Cesium/Cesium.js"></script>
   <script type="module" src="src/app.js"></script>
 </head>
 <body>
