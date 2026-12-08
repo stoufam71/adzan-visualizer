@@ -9,7 +9,7 @@ import { createClock, DAY_MINUTES } from './playback.js';
 
 const METHOD = 'Muslim World League';
 const $ = (id) => document.getElementById(id);
-const ui = { speed: $('speed'), spacing: $('spacing'), lang: $('lang'), play: $('play'), reset: $('reset') };
+const ui = { speed: $('speed'), spacing: $('spacing'), lang: $('lang'), play: $('play'), reset: $('reset'), sun: $('sun') };
 
 let lang = defaultLanguage(navigator.language);
 let spot = { status: 'checking' };
@@ -98,7 +98,7 @@ function frame(now) {
   for (const e of crossed) globe.addLight(e.place, now, e.prayer);
   globe.advanceLights(now);
   globe.applyCamera(clock.minute, now); // keeps running while paused so the camera can ease back
-  globe.setSun(atMinute(clock.minute));
+  globe.setSun(ui.sun.checked ? atMinute(clock.minute) : null); // read every frame, so toggling never restarts the run
   if (ended) render();
   else if (Math.floor(clock.minute) !== shownMinute) renderPanel();
   requestAnimationFrame(frame);

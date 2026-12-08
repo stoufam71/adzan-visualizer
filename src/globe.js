@@ -32,16 +32,23 @@ export function createGlobe(containerId) {
   // own shader dims its night side. The adzan lights use their own materials, so they stay bright at night.
   const sunLight = viewer.lights().find((l) => l.isDirectionalLight);
   const sunDir = { value: { x: 0, y: 1, z: 0 } }; // unit vector to the sun, world space
+  const night = { value: 0.2 }; // night-side brightness; 1 turns the dimming off
   viewer.globeMaterial().onBeforeCompile = (shader) => {
     shader.uniforms.sunDir = sunDir;
+    shader.uniforms.night = night;
     shader.vertexShader = 'varying vec3 vSunNormal;\n' + shader.vertexShader.replace('#include <begin_vertex>',
       '#include <begin_vertex>\nvSunNormal = normalize(mat3(modelMatrix) * normal);');
-    shader.fragmentShader = 'uniform vec3 sunDir;\nvarying vec3 vSunNormal;\n' + shader.fragmentShader.replace('#include <dithering_fragment>',
-      '#include <dithering_fragment>\ngl_FragColor.rgb *= mix(0.2, 1.0, smoothstep(-0.1, 0.1, dot(normalize(vSunNormal), sunDir)));');
+    shader.fragmentShader = 'uniform vec3 sunDir;\nuniform float night;\nvarying vec3 vSunNormal;\n' + shader.fragmentShader.replace('#include <dithering_fragment>',
+      '#include <dithering_fragment>\ngl_FragColor.rgb *= mix(night, 1.0, smoothstep(-0.1, 0.1, dot(normalize(vSunNormal), sunDir)));');
   };
 
-  /** Lights the globe as the sun does at `date`. */
+  /** Lights the globe as the sun does at `date`; null turns sunlight off (even light from above, no night side). */
   function setSun(date) {
+    night.value = date ? 0.2 : 1;
+    if (!date) {
+      sunLight.position.set(0, 1, 0); // three.js's default directional light
+      return;
+    }
     const { lat, lon } = subsolarPoint(date);
     const p = viewer.getCoords(lat, lon, 0);
     const r = Math.hypot(p.x, p.y, p.z);
