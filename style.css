@@ -1,80 +1,97 @@
-body, html {
+html, body {
   margin: 0;
-  padding: 0;
-  width: 100vw;
-  height: 100vh;
+  height: 100%;
   overflow: hidden;
-  font-family: Arial, sans-serif;
+  font-family: system-ui, Arial, sans-serif;
+  background: #000;
+  color: #f2f2f2;
 }
-#globeContainer {
-  width: 100vw;
-  height: 100vh;
-  position: absolute;
-  top: 0;
-  left: 0;
+#globe { position: absolute; inset: 0; }
+
+#hud, #controls, #loading { position: absolute; z-index: 10; }
+#panel, #controls, #verdict, #loading {
+  background: rgba(10, 14, 20, 0.82);
+  border-radius: 8px;
 }
+
+/* Panel and verdict share one column so they never overlap; it stops above the controls. */
+#hud {
+  top: 12px;
+  left: 12px;
+  width: min(560px, calc(100% - 24px));
+  max-height: calc(100% - 130px);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+#panel { padding: 10px 14px; font-size: 14px; line-height: 1.4; }
+#panel h1 { margin: 0 0 6px; font-size: 18px; }
+#panel p { margin: 2px 0; }
+#tally { color: #7dffa8; }
+
 #controls {
-  position: absolute;
-  bottom: 30px;
+  bottom: 32px; /* clears the Cesium credit line */
   left: 50%;
   transform: translateX(-50%);
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
+  justify-content: center;
   align-items: center;
-  z-index: 10;
+  gap: 8px 12px;
+  padding: 10px 14px;
+  width: max-content;
+  max-width: calc(100% - 24px);
+  box-sizing: border-box;
 }
-#playBtn {
-  padding: 12px 32px;
-  font-size: 1.2em;
-  border: none;
-  border-radius: 8px;
-  background: #2e7d32;
-  color: white;
-  cursor: pointer;
-  margin-bottom: 10px;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+#controls button, #controls select { font: inherit; padding: 6px 12px; border-radius: 6px; }
+#controls button { border: none; cursor: pointer; }
+#play { background: #2e7d32; color: #fff; font-weight: bold; min-width: 90px; }
+#controls label { display: flex; align-items: center; gap: 6px; font-size: 14px; }
+
+#loading {
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  margin: 0;
+  padding: 12px 18px;
 }
-#playBtn:hover {
-  background: #388e3c;
-}
-#info {
-  color: #222;
-  background: rgba(255,255,255,0.85);
-  padding: 8px 16px;
-  border-radius: 6px;
-  font-size: 1em;
-  min-width: 220px;
-  text-align: center;
-}
-#speedControl {
+
+#verdict {
+  min-height: 0;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  margin-bottom: 10px;
+  padding: 16px 20px;
+  border: 2px solid #22ff66;
 }
-#speedControl label {
-  font-size: 1em;
-  margin-bottom: 4px;
+#verdict[hidden] { display: none; }
+#verdict p { margin: 4px 0; }
+#verdictHeadline { font-size: 24px; font-weight: bold; }
+#verdict.false { border-color: #ff6b5a; }
+#silent { display: flex; flex-direction: column; min-height: 0; }
+#silent h2 { font-size: 15px; margin: 10px 0 4px; }
+#silentList {
+  overflow-y: auto;
+  min-height: 3em;
+  margin: 0;
+  padding-left: 20px;
+  columns: 3 8em;
+  font-variant-numeric: tabular-nums;
 }
-#speedRange {
-  width: 200px;
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
-#speedValue {
-  font-weight: bold;
-  margin-left: 4px;
+
+@media (max-width: 600px) {
+  #hud { top: 8px; left: 8px; width: calc(100% - 16px); max-height: calc(100% - 190px); }
+  #panel { font-size: 12px; padding: 8px 10px; }
+  #panel h1 { font-size: 15px; }
+  #controls { gap: 6px 8px; padding: 8px; }
+  #controls label { font-size: 12px; }
+  #verdictHeadline { font-size: 18px; }
 }
-#controls button {
-  margin: 0 4px 10px 4px;
-}
-#prayerFilter {
-  display: flex;
-  align-items: center;
-  margin-bottom: 10px;
-  gap: 8px;
-}
-#prayerSelect {
-  font-size: 1em;
-  padding: 4px 8px;
-  border-radius: 4px;
-  border: 1px solid #bbb;
-} 

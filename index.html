@@ -3,39 +3,66 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Adzan Visualizer</title>
+  <title>Adzan every minute?</title>
+  <link rel="icon" href="data:," />
+  <link href="https://cesium.com/downloads/cesiumjs/releases/1.113/Build/Cesium/Widgets/widgets.css" rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
-  <!-- CesiumJS CDN -->
-  <link href="https://cesium.com/downloads/cesiumjs/releases/1.113/Build/Cesium/Widgets/widgets.css" rel="stylesheet">
   <script>
     window.CESIUM_BASE_URL = "https://cesium.com/downloads/cesiumjs/releases/1.113/Build/Cesium/";
   </script>
   <script src="https://cesium.com/downloads/cesiumjs/releases/1.113/Build/Cesium/Cesium.js"></script>
+  <script type="module" src="src/app.js"></script>
 </head>
 <body>
-  <div id="globeContainer"></div>
-  <div id="controls">
-    <button id="playBtn">Play Simulation</button>
-    <button id="pauseBtn" disabled>Pause</button>
-    <button id="resetBtn" disabled>Reset</button>
-    <button id="showMarksBtn">Show the mark</button>
-    <div id="prayerFilter">
-      <label for="prayerSelect">Show prayers:</label>
-      <select id="prayerSelect" multiple size="5">
-        <option value="Fajr">Fajr</option>
-        <option value="Dhuhr">Dhuhr</option>
-        <option value="Asr">Asr</option>
-        <option value="Maghrib">Maghrib</option>
-        <option value="Isha">Isha</option>
-        <option value="All">All</option>
-      </select>
+  <div id="globe"></div>
+
+  <div id="hud">
+  <header id="panel">
+    <h1 data-i18n="title"></h1>
+    <p><span data-i18n="clockLabel"></span>: <strong id="clock"></strong></p>
+    <p id="tally"></p>
+    <p id="assumption"></p>
+    <p id="spot"></p>
+  </header>
+
+  <section id="verdict" hidden>
+    <p id="verdictHeadline"></p>
+    <p id="verdictLongest"></p>
+    <p id="verdictAssumption"></p>
+    <div id="silent">
+      <h2 data-i18n="silentMinutesHeading"></h2>
+      <ul id="silentList"></ul>
     </div>
-    <div id="speedControl">
-      <label for="speedRange">Speed: <span id="speedValue">1x</span></label>
-      <input type="range" id="speedRange" min="1" max="3600" step="1" value="1">
-    </div>
-    <div id="info"></div>
+  </section>
   </div>
-  <script src="main.js"></script>
+
+  <p id="loading" data-i18n="loading" hidden></p>
+  <p id="verdictLive" class="sr-only" aria-live="polite"></p>
+
+  <nav id="controls">
+    <button id="play" type="button"></button>
+    <button id="reset" type="button" data-i18n="reset"></button>
+    <label><span data-i18n="speed"></span>
+      <select id="speed">
+        <option value="60">60×</option>
+        <option value="240">240×</option>
+        <option value="480" selected>480×</option>
+        <option value="960">960×</option>
+      </select>
+    </label>
+    <label><span data-i18n="gridSpacing"></span>
+      <select id="spacing">
+        <option value="2" selected>2°</option>
+        <option value="5">5°</option>
+        <option value="10">10°</option>
+      </select>
+    </label>
+    <label><span data-i18n="language"></span>
+      <select id="lang">
+        <option value="en">English</option>
+        <option value="id">Bahasa Indonesia</option>
+      </select>
+    </label>
+  </nav>
 </body>
-</html> 
+</html>

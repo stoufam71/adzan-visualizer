@@ -1,0 +1,123 @@
+// Page wiring: builds places and events, runs the frame loop, renders the panel and verdict.
+import { landGrid } from './places.js';
+import { meccaDay, buildEvents } from './events.js';
+import { tally, verdict } from './verdict.js';
+import { spotCheck } from './spot-check.js';
+import { defaultLanguage, t } from './i18n.js';
+import { createGlobe } from './globe.js';
+import { createClock, DAY_MINUTES } from './playback.js';
+
+const METHOD = 'Muslim World League';
+const $ = (id) => document.getElementById(id);
+const ui = { speed: $('speed'), spacing: $('spacing'), lang: $('lang'), play: $('play'), reset: $('reset') };
+
+let lang = defaultLanguage(navigator.language);
+let spot = { status: 'checking' };
+let spacing = Number(ui.spacing.value);
+let counts = new Uint16Array(DAY_MINUTES);
+let clock = createClock([], new Date());
+let shownMinute = -1;
+
+const day = meccaDay(new Date());
+const globe = createGlobe('globe');
+const timeFormat = (timeZone) => new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone });
+const utc = timeFormat('UTC');
+const mecca = timeFormat('Asia/Riyadh');
+const atMinute = (m) => new Date(day.t0.getTime() + m * 60000);
+
+function renderPanel() {
+  shownMinute = Math.floor(clock.minute);
+  const now = atMinute(clock.minute);
+  $('clock').textContent = `${utc.format(now)} ${t(lang, 'utcTime')} · ${mecca.format(now)} ${t(lang, 'meccaTime')}`;
+  const s = tally(counts, shownMinute);
+  $('tally').textContent = t(lang, 'tally', s.elapsed, s.covered, s.longestSilence);
+  ui.play.textContent = t(lang, clock.playing ? 'pause' : 'play');
+}
+
+function renderVerdict() {
+  const box = $('verdict');
+  box.hidden = !clock.ended;
+  if (!clock.ended) return;
+  const v = verdict(counts);
+  const silentMinutes = v.silent.reduce((n, [a, b]) => n + b - a + 1, 0);
+  const headline = v.allCovered ? t(lang, 'verdictTrue', DAY_MINUTES) : t(lang, 'verdictFalse', silentMinutes);
+  box.classList.toggle('false', !v.allCovered);
+  $('verdictHeadline').textContent = headline;
+  $('verdictLive').textContent = headline;
+  $('verdictLongest').textContent = t(lang, 'longestSilence', v.longestSilence);
+  $('verdictAssumption').textContent = $('assumption').textContent;
+  $('silent').hidden = v.allCovered;
+  // Ranges are inclusive minutes since t0, shown as UTC clock times.
+  $('silentList').replaceChildren(...v.silent.map(([a, b]) => {
+    const li = document.createElement('li');
+    li.textContent = a === b ? utc.format(atMinute(a)) : `${utc.format(atMinute(a))}–${utc.format(atMinute(b))}`;
+    return li;
+  }));
+}
+
+function renderSpot() {
+  const keys = { checking: 'spotChecking', match: 'spotMatch', unavailable: 'spotUnavailable' };
+  $('spot').textContent = spot.status === 'differs' ? t(lang, 'spotDiffers', spot.differences) : t(lang, keys[spot.status]);
+}
+
+// Re-renders every piece of text; the simulation is untouched.
+function render() {
+  document.documentElement.lang = lang;
+  document.title = t(lang, 'title');
+  for (const el of document.querySelectorAll('[data-i18n]')) el.textContent = t(lang, el.dataset.i18n);
+  $('assumption').textContent = t(lang, 'assumption', spacing, METHOD, day.date);
+  renderPanel();
+  renderVerdict();
+  renderSpot();
+}
+
+async function build(land) {
+  $('loading').hidden = false;
+  for (const el of Object.values(ui)) el.disabled = true;
+  await new Promise((r) => requestAnimationFrame(() => setTimeout(r))); // let the loading text paint
+  const built = buildEvents(landGrid(land, spacing), day);
+  counts = built.counts;
+  clock = createClock(built.events, day.t0);
+  clock.speed = Number(ui.speed.value);
+  globe.clearLights();
+  for (const el of Object.values(ui)) el.disabled = false;
+  $('loading').hidden = true;
+  render();
+}
+
+let last = performance.now();
+function frame(now) {
+  const { crossed, ended } = clock.tick(now - last);
+  last = now;
+  for (const e of crossed) globe.addLight(e.place, now);
+  globe.advanceLights(now);
+  globe.applyCamera(clock.minute, now); // keeps running while paused so the camera can ease back
+  if (ended) render();
+  else if (Math.floor(clock.minute) !== shownMinute) renderPanel();
+  requestAnimationFrame(frame);
+}
+
+ui.play.addEventListener('click', () => {
+  if (clock.ended) {
+    clock.reset();
+    globe.clearLights();
+  }
+  clock.playing = !clock.playing;
+  render();
+});
+ui.reset.addEventListener('click', () => {
+  clock.reset();
+  globe.clearLights();
+  render();
+});
+ui.speed.addEventListener('change', () => { clock.speed = Number(ui.speed.value); });
+ui.lang.addEventListener('change', () => { lang = ui.lang.value; render(); });
+
+ui.lang.value = lang;
+render();
+const [year, month, dayOfMonth] = day.date.split('-').map(Number);
+spotCheck(fetch.bind(globalThis), { year, month, day: dayOfMonth }).then((r) => { spot = r; renderSpot(); }); // never awaited
+const land = await (await fetch('data/ne_110m_land.geojson')).json();
+ui.spacing.addEventListener('change', () => { spacing = Number(ui.spacing.value); build(land); });
+await build(land);
+requestAnimationFrame(frame);
