@@ -1,4 +1,4 @@
-// globe.gl globe, green adzan lights and the sun-following camera. Uses the global `Globe`, set by index.html from the CDN.
+// globe.gl globe, adzan lights and the sun-following camera. Uses the global `Globe`, set by vendor/globe.gl.min.js.
 import { MECCA, FOLLOW_ALTITUDE_M, targetLongitude, followState, lerpAngleDeg } from './camera-follow.js';
 import { subsolarPoint } from './sun.js';
 
@@ -9,7 +9,7 @@ const LIGHT_ALT = 400_000 / EARTH_RADIUS_M;
 const FOLLOW_ALT = FOLLOW_ALTITUDE_M / EARTH_RADIUS_M;
 // Light colour per prayer as 'r,g,b': cool before dawn and after dusk, warm by day, pink at sunset.
 export const PRAYER_RGB = { fajr: '64,224,255', dhuhr: '255,235,59', asr: '255,152,0', maghrib: '255,79,163', isha: '167,139,250' };
-const EARTH_IMAGE = 'https://cdn.jsdelivr.net/npm/three-globe@2.45.7/example/img/earth-blue-marble.jpg'; // NASA Blue Marble, public domain
+const EARTH_IMAGE = 'vendor/earth-blue-marble.jpg'; // NASA Blue Marble, public domain, from three-globe@2.45.7's examples; index.html preloads it
 
 /**
  * Creates the globe in the element with id `containerId`.
@@ -26,7 +26,8 @@ export function createGlobe(containerId) {
     .pointsTransitionDuration(0);
   const fit = () => viewer.width(el.clientWidth).height(el.clientHeight);
   fit();
-  window.addEventListener('resize', fit);
+  let resizeFrame = 0; // one fit per frame, however many resize events arrive
+  window.addEventListener('resize', () => { resizeFrame ||= requestAnimationFrame(() => { resizeFrame = 0; fit(); }); });
 
   // Sunlight: the scene's directional light shines from the subsolar point, and a patch to the globe's
   // own shader dims its night side. The adzan lights use their own materials, so they stay bright at night.

@@ -6,15 +6,16 @@
   <title>Adzan every minute?</title>
   <link rel="icon" href="data:," />
   <link rel="stylesheet" href="style.css" />
-  <!-- Runs before app.js (module scripts run in order); if the CDN fails, Globe stays undefined and app.js shows the load error. -->
-  <script type="module">
-    import Globe from 'https://esm.sh/globe.gl@2.46.2';
-    window.Globe = Globe;
-  </script>
+  <!-- Earth texture: fetched by three.js only after the scripts run, so start it now. crossorigin matches three.js's request. -->
+  <link rel="preload" as="image" href="vendor/earth-blue-marble.jpg" crossorigin="anonymous" />
+  <!-- Sets window.Globe. Deferred, so it runs before app.js (deferred and module scripts run in document order);
+       if it fails to load, Globe stays undefined and app.js shows the load error. -->
+  <script defer src="vendor/globe.gl.min.js"></script>
   <script type="module" src="src/app.js"></script>
 </head>
 <body>
-  <div id="globe"></div>
+<main>
+  <div id="globe" role="img"></div>
 
   <div id="hud">
   <header id="panel">
@@ -40,10 +41,10 @@
   <p id="loading" data-i18n="loading" hidden></p>
   <p id="verdictLive" class="sr-only" aria-live="polite"></p>
 
-  <nav id="controls">
+  <div id="controls">
     <button id="play" type="button"></button>
     <button id="reset" type="button" data-i18n="reset"></button>
-    <label><span data-i18n="speed"></span>
+    <label for="speed"><span data-i18n="speed"></span>
       <select id="speed">
         <option value="60">60×</option>
         <option value="240">240×</option>
@@ -51,20 +52,21 @@
         <option value="960">960×</option>
       </select>
     </label>
-    <label><span data-i18n="gridSpacing"></span>
+    <label for="spacing"><span data-i18n="gridSpacing"></span>
       <select id="spacing">
         <option value="2" selected>2°</option>
         <option value="5">5°</option>
         <option value="10">10°</option>
       </select>
     </label>
-    <label><input id="sun" type="checkbox" checked /><span data-i18n="sun"></span></label>
-    <label><span data-i18n="language"></span>
+    <label for="sun"><input id="sun" type="checkbox" checked /><span data-i18n="sun"></span></label>
+    <label for="lang"><span data-i18n="language"></span>
       <select id="lang">
         <option value="en">English</option>
         <option value="id">Bahasa Indonesia</option>
       </select>
     </label>
-  </nav>
+  </div>
+</main>
 </body>
 </html>

@@ -1,6 +1,6 @@
 // Page wiring: builds places and events, runs the frame loop, renders the panel and verdict.
-import { landGrid } from './places.js';
-import { meccaDay, buildEvents } from './events.js';
+import { landRows } from './places.js';
+import { meccaDay, buildEventsSliced } from './events.js';
 import { tally, verdict } from './verdict.js';
 import { spotCheck } from './spot-check.js';
 import { defaultLanguage, prayerName, t } from './i18n.js';
@@ -19,7 +19,7 @@ let clock = createClock([], new Date());
 let shownMinute = -1;
 
 const day = meccaDay(new Date());
-let globe; // created in the boot block so a missing Cesium shows the error line
+let globe; // created in the boot block so a missing globe.gl shows the error line
 const timeFormat = (timeZone) => new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone });
 const utc = timeFormat('UTC');
 const mecca = timeFormat('Asia/Riyadh');
@@ -63,6 +63,7 @@ function renderSpot() {
 function render() {
   document.documentElement.lang = lang;
   document.title = t(lang, 'title');
+  $('globe').setAttribute('aria-label', t(lang, 'globeLabel'));
   for (const el of document.querySelectorAll('[data-i18n]')) el.textContent = t(lang, el.dataset.i18n);
   $('assumption').textContent = t(lang, 'assumption', spacing, METHOD, day.date);
   $('legend').replaceChildren(...Object.entries(PRAYER_RGB).map(([prayer, rgb]) => {
@@ -81,7 +82,15 @@ async function build(land) {
   $('loading').hidden = false;
   for (const el of Object.values(ui)) el.disabled = true;
   await new Promise((r) => requestAnimationFrame(() => setTimeout(r))); // let the loading text paint
-  const built = buildEvents(landGrid(land, spacing), day);
+  // Grid and events are built in ~20 ms pieces (on desktop), yielding in between so the page stays responsive.
+  const pause = () => globalThis.scheduler?.yield?.() ?? new Promise((r) => setTimeout(r));
+  const places = [];
+  let rows = 0;
+  for (const row of landRows(land, spacing)) {
+    places.push(...row);
+    if (++rows % 10 === 0) await pause();
+  }
+  const built = await buildEventsSliced(places, day, { slice: 300, pause });
   counts = built.counts;
   clock = createClock(built.events, day.t0);
   clock.speed = Number(ui.speed.value);
