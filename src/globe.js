@@ -5,10 +5,11 @@ const RISE_MS = 500;
 const LIFE_MS = 2000;
 const LIGHT_HEIGHT_M = 400_000;
 const GREEN = '#22ff66';
+const MAX_LIGHTS = 1500; // more live lights than this cannot be drawn smoothly
 
 /**
  * Creates the viewer in the element with id `containerId`.
- * Returns { viewer, addLight, advanceLights, clearLights, applyCamera }.
+ * Returns { viewer, addLight, freeLights, advanceLights, clearLights, applyCamera }.
  */
 export function createGlobe(containerId) {
   const C = window.Cesium;
@@ -42,6 +43,9 @@ export function createGlobe(containerId) {
     Object.assign(light, { lat, lon, born: nowMs, alive: true, risen: false });
     drawLight(light, 0);
   }
+
+  /** How many more lights may be raised now under the cap. */
+  const freeLights = () => MAX_LIGHTS - pool.filter((l) => l.alive).length;
 
   function drawLight(light, age) {
     if (!light.risen) { // geometry is fixed once fully risen; only the alpha changes after that
@@ -113,5 +117,5 @@ export function createGlobe(containerId) {
   }
 
   camera.setView({ destination: C.Cartesian3.fromDegrees(MECCA.lon, MECCA.lat, FOLLOW_ALTITUDE_M) });
-  return { viewer, addLight, advanceLights, clearLights, applyCamera };
+  return { viewer, addLight, freeLights, advanceLights, clearLights, applyCamera };
 }
