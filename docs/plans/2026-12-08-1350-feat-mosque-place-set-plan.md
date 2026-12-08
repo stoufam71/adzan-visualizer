@@ -110,6 +110,10 @@ This plan covers the mosque place set and the cross-set summary. The breakdown b
 - A whole-year scan of a place set.
   - Shares the verdict rules (R7).
   - Can proceed independently of the cities set.
+- Swap the CesiumJS globe for globe.gl (three.js). Requested by the user on 2026-12-08 as a follow-up after this plan ships.
+  - Why: CesiumJS is several MB and slow to start on phones. Each light is its own polyline, which forces the 1,500-light cap (KTD7). A globe.gl point or ring layer could light far more places at once.
+  - Scope: `src/globe.js` and the Cesium script tags in `index.html`. The rest of the page uses the globe only through `createGlobe`, `addLight`, `freeLights`, `advanceLights`, `clearLights` and `applyCamera`.
+  - Still to decide: how to rebuild the sun-following camera and its ease-back (`src/camera-follow.js` stays as is), whether to keep or raise the light cap, and which base imagery to use.
 
 ### Dependencies / Assumptions
 
