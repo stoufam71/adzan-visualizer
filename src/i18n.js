@@ -24,6 +24,7 @@ export const translations = {
     utcTime: 'UTC',
     meccaTime: 'Mecca',
     loading: 'Building the grid and adzan events…',
+    loadFailed: 'Could not load the globe or the land data. Check your connection and reload the page.',
     tally: (checked, covered, longest) =>
       `Minutes checked: ${num('en', checked)} / 1,440 · Minutes with adzan: ${num('en', covered)} · Longest silence so far: ${minutes('en', longest)}`,
     verdictTrue: (total) => `TRUE: adzan was called somewhere in every one of ${num('en', total)} minutes`,
@@ -49,6 +50,7 @@ export const translations = {
     utcTime: 'UTC',
     meccaTime: 'Makkah',
     loading: 'Menyusun grid dan peristiwa adzan…',
+    loadFailed: 'Globe atau data daratan gagal dimuat. Periksa koneksi lalu muat ulang halaman.',
     tally: (checked, covered, longest) =>
       `Menit diperiksa: ${num('id', checked)} / 1.440 · Menit dengan adzan: ${num('id', covered)} · Hening terpanjang sejauh ini: ${minutes('id', longest)}`,
     verdictTrue: (total) => `BENAR: adzan berkumandang di suatu tempat pada setiap dari ${num('id', total)} menit`,

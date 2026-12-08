@@ -19,7 +19,7 @@ let clock = createClock([], new Date());
 let shownMinute = -1;
 
 const day = meccaDay(new Date());
-const globe = createGlobe('globe');
+let globe; // created in the boot block so a missing Cesium shows the error line
 const timeFormat = (timeZone) => new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone });
 const utc = timeFormat('UTC');
 const mecca = timeFormat('Asia/Riyadh');
@@ -112,11 +112,29 @@ ui.reset.addEventListener('click', () => {
 ui.speed.addEventListener('change', () => { clock.speed = Number(ui.speed.value); });
 ui.lang.addEventListener('change', () => { lang = ui.lang.value; render(); });
 
+// Controls stay disabled and the loading box turns into an error line.
+function showLoadError(err) {
+  console.error(err);
+  for (const el of Object.values(ui)) el.disabled = true;
+  $('loading').dataset.i18n = 'loadFailed';
+  $('loading').textContent = t(lang, 'loadFailed');
+  $('loading').hidden = false;
+}
+
 ui.lang.value = lang;
+for (const el of Object.values(ui)) el.disabled = true;
+$('loading').hidden = false;
 render();
 const [year, month, dayOfMonth] = day.date.split('-').map(Number);
 spotCheck(fetch.bind(globalThis), { year, month, day: dayOfMonth }).then((r) => { spot = r; renderSpot(); }); // never awaited
-const land = await (await fetch('data/ne_110m_land.geojson')).json();
-ui.spacing.addEventListener('change', () => { spacing = Number(ui.spacing.value); build(land); });
-await build(land);
-requestAnimationFrame(frame);
+try {
+  globe = createGlobe('globe');
+  const res = await fetch('data/ne_110m_land.geojson');
+  if (!res.ok) throw new Error(`land data: HTTP ${res.status}`);
+  const land = await res.json();
+  ui.spacing.addEventListener('change', () => { spacing = Number(ui.spacing.value); build(land).catch(showLoadError); });
+  await build(land);
+  requestAnimationFrame(frame);
+} catch (err) {
+  showLoadError(err);
+}
