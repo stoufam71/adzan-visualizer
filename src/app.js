@@ -7,6 +7,9 @@ import { defaultLanguage, prayerName, t } from './i18n.js';
 import { createGlobe, PRAYER_RGB } from './globe.js';
 import { createClock, DAY_MINUTES } from './playback.js';
 
+// Popover is newer than the rest of the page's APIs; the polyfill applies itself and loads only where it's missing.
+if (!Object.hasOwn(HTMLElement.prototype, 'popover')) await import('../vendor/popover-polyfill.min.js');
+
 const METHOD = 'Muslim World League';
 const $ = (id) => document.getElementById(id);
 const ui = { speed: $('speed'), spacing: $('spacing'), lang: $('lang'), play: $('play'), reset: $('reset'), sun: $('sun') };
@@ -128,7 +131,9 @@ $('showVerdict').addEventListener('click', () => $('verdict').show()); // no-op 
 // A non-modal dialog ignores Esc (closedby would fix that, but Safari lacks it), so close it here.
 // Page-wide, since the user may be on the globe or the bar; close() returns focus to where it was before.
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && !e.defaultPrevented && $('verdict').open) $('verdict').close();
+  if (e.key !== 'Escape' || e.defaultPrevented || !$('verdict').open) return;
+  if ($('settings').matches(':popover-open')) return; // that Esc closes the settings popover; one layer per press
+  $('verdict').close();
 });
 // The dialog's buttons close it through <form method="dialog">; returnValue says which one.
 $('verdict').addEventListener('close', () => {

@@ -54,6 +54,17 @@
     <button id="reset" type="button" data-i18n="reset"></button>
     <button id="showVerdict" type="button" data-i18n="showVerdict" hidden></button>
     <span class="divider" aria-hidden="true"></span>
+    <button id="settingsButton" type="button" popovertarget="settings">
+      <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12" /><circle cx="16" cy="6" r="2" /><circle cx="10" cy="12" r="2" /><circle cx="18" cy="18" r="2" />
+      </svg>
+      <span data-i18n="settings"></span>
+    </button>
+  </div>
+
+  <!-- Non-modal settings panel: a popover, so Esc, a click outside and focus return come from the browser. -->
+  <dialog id="settings" popover aria-labelledby="settingsTitle">
+    <h2 id="settingsTitle" data-i18n="settings"></h2>
     <label for="speed"><span data-i18n="speed"></span>
       <select id="speed">
         <option value="60">60×</option>
@@ -69,14 +80,15 @@
         <option value="10">10°</option>
       </select>
     </label>
-    <label for="sun"><input id="sun" type="checkbox" checked /><span data-i18n="sun"></span></label>
+    <label for="sun"><span data-i18n="sun"></span><input id="sun" type="checkbox" checked /></label>
     <label for="lang"><span data-i18n="language"></span>
       <select id="lang">
         <option value="en">English</option>
         <option value="id">Bahasa Indonesia</option>
       </select>
     </label>
-  </div>
+    <button type="button" class="close" popovertarget="settings" popovertargetaction="hide" data-i18n="close"></button>
+  </dialog>
 </main>
 </body>
 </html>

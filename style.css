@@ -97,8 +97,31 @@ input[type="checkbox"] { width: 18px; height: 18px; margin: 0; cursor: pointer; 
   box-sizing: border-box;
 }
 #play { min-width: 90px; }
-#controls label { display: flex; align-items: center; gap: 6px; font-size: 14px; color: #c9d1db; cursor: pointer; }
+#settingsButton { display: inline-flex; align-items: center; gap: 6px; }
 .divider { align-self: stretch; width: 1px; background: rgba(255, 255, 255, 0.15); }
+
+/* Settings: a popover panel just above the bar (a bottom sheet on phones). */
+#settings {
+  inset: auto auto 96px 50%; /* replaces the UA's centred box: bottom 96px clears the one-row bar */
+  translate: -50% 0;
+  margin: 0;
+  width: min(320px, calc(100% - 24px));
+  box-sizing: border-box;
+  padding: 14px 16px;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 10px;
+  background: #0a0e14; /* opaque: on phones it sits over the bar */
+  color: inherit;
+}
+/* The polyfill marks open popovers with a class; :is() keeps the rule valid where :popover-open is unknown. */
+#settings:is(:popover-open, .\:popover-open) { display: flex; flex-direction: column; gap: 10px; }
+@supports not selector(:popover-open) {
+  #settings:not(.\:popover-open) { display: none; } /* hidden until the polyfill has loaded */
+}
+#settings h2 { margin: 0 0 2px; font-size: 15px; }
+#settings label { display: flex; justify-content: space-between; align-items: center; gap: 16px; font-size: 14px; color: #c9d1db; cursor: pointer; }
+#settings select { min-width: 9em; }
+#settings .close { align-self: flex-end; margin-top: 4px; }
 
 #loading {
   top: 50%;
@@ -155,11 +178,14 @@ input[type="checkbox"] { width: 18px; height: 18px; margin: 0; cursor: pointer; 
 }
 
 @media (max-width: 600px) {
-  #hud { top: 8px; left: 8px; width: calc(100% - 16px); max-height: calc(100% - 210px); }
+  #hud { top: 8px; left: 8px; width: calc(100% - 16px); max-height: calc(100% - 100px); }
   #panel { font-size: 12px; padding: 8px 10px; }
   #panel h1 { font-size: 15px; }
-  #controls { bottom: 12px; gap: 6px 8px; padding: 8px; }
-  #controls label { font-size: 12px; }
-  .divider { display: none; } /* the bar wraps on phones, where a divider would dangle */
+  #controls { bottom: 12px; gap: 6px; padding: 8px; flex-wrap: nowrap; }
+  #controls button { padding: 0 10px; white-space: nowrap; }
+  #settingsButton span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } /* icon-only; the name stays for screen readers */
+  #play { min-width: 64px; }
+  .divider { display: none; }
+  #settings { inset: auto 8px 8px 8px; translate: none; width: auto; } /* bottom sheet over the bar */
   #verdictHeadline { font-size: 18px; }
 }
