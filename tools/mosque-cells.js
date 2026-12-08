@@ -21,9 +21,9 @@ const splitTile = ([s, w, n, e]) => {
 
 /**
  * Fetches every tile [s, w, n, e], from the cache when present. A tile that fails on every attempt
- * (rotating endpoints with exponential backoff) is never cached; it is split into four and retried.
+ * (three rounds over the endpoints, with capped exponential backoff) is never cached; it is split into four and retried.
  */
-export async function fetchTiles(tiles, { fetchTile, cache, endpoints, sleep, attempts = 3, minTileDeg = 0.5, log = () => {} }) {
+export async function fetchTiles(tiles, { fetchTile, cache, endpoints, sleep, attempts = 3 * endpoints.length, minTileDeg = 0.5, log = () => {} }) {
   const queue = [...tiles];
   const responses = [];
   while (queue.length) {
@@ -39,7 +39,7 @@ export async function fetchTiles(tiles, { fetchTile, cache, endpoints, sleep, at
       } catch (err) {
         log(`tile ${key}: ${err.message} (${endpoint})`);
       }
-      await sleep(1000 * 2 ** a);
+      await sleep(Math.min(30000, 1000 * 2 ** a)); // mirror load comes and goes, so retry before splitting
     }
     if (json) responses.push(json);
     else if (tile[2] - tile[0] > minTileDeg) queue.push(...splitTile(tile));
