@@ -36,8 +36,7 @@ function renderPanel() {
 
 function renderVerdict() {
   const box = $('verdict');
-  box.hidden = !clock.ended;
-  if (!clock.ended) return;
+  if (!clock.ended) return box.close(); // no-op when already closed
   const v = verdict(counts);
   const headline = v.allCovered ? t(lang, 'verdictTrue', DAY_MINUTES) : t(lang, 'verdictFalse', v.silentMinutes);
   box.classList.toggle('false', !v.allCovered);
@@ -108,22 +107,33 @@ function frame(now) {
   globe.advanceLights(now);
   globe.applyCamera(clock.minute, now); // keeps running while paused so the camera can ease back
   globe.setSun(ui.sun.checked ? atMinute(clock.minute) : null); // read every frame, so toggling never restarts the run
-  if (ended) render();
-  else if (Math.floor(clock.minute) !== shownMinute) renderPanel();
+  if (ended) {
+    render();
+    $('verdict').show(); // only when the day ends, so a closed verdict stays closed across re-renders
+  } else if (Math.floor(clock.minute) !== shownMinute) renderPanel();
   requestAnimationFrame(frame);
 }
 
+function restart() {
+  clock.reset();
+  globe.clearLights();
+}
 ui.play.addEventListener('click', () => {
-  if (clock.ended) {
-    clock.reset();
-    globe.clearLights();
-  }
+  if (clock.ended) restart();
   clock.playing = !clock.playing;
   render();
 });
+// The dialog's buttons close it through <form method="dialog">; returnValue says which one.
+$('verdict').addEventListener('close', () => {
+  const again = $('verdict').returnValue === 'again';
+  $('verdict').returnValue = ''; // Esc or close() set no value, so clear it for next time
+  if (!again) return;
+  restart();
+  clock.playing = true;
+  render();
+});
 ui.reset.addEventListener('click', () => {
-  clock.reset();
-  globe.clearLights();
+  restart();
   render();
 });
 ui.speed.addEventListener('change', () => { clock.speed = Number(ui.speed.value); });
@@ -139,6 +149,7 @@ function showLoadError(err) {
 }
 
 ui.lang.value = lang;
+$('more').open = matchMedia('(min-width: 601px)').matches; // folded on phones, where the globe needs the room
 for (const el of Object.values(ui)) el.disabled = true;
 $('loading').hidden = false;
 render();

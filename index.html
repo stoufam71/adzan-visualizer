@@ -22,28 +22,37 @@
     <h1 data-i18n="title"></h1>
     <p><span data-i18n="clockLabel"></span>: <strong id="clock"></strong></p>
     <p id="tally"></p>
-    <p id="legend"></p>
-    <p id="assumption"></p>
-    <p id="spot"></p>
+    <details id="more">
+      <summary data-i18n="details"></summary>
+      <p id="legend"></p>
+      <p id="assumption"></p>
+      <p id="spot"></p>
+    </details>
   </header>
 
-  <section id="verdict" hidden>
-    <p id="verdictHeadline"></p>
+  <!-- Non-modal: opened with show() when the day ends, so the globe stays usable. -->
+  <dialog id="verdict" aria-labelledby="verdictHeadline">
+    <h2 id="verdictHeadline"></h2>
     <p id="verdictLongest"></p>
     <p id="verdictAssumption"></p>
     <div id="silent">
-      <h2 data-i18n="silentMinutesHeading"></h2>
+      <h3 data-i18n="silentMinutesHeading"></h3>
       <ul id="silentList"></ul>
     </div>
-  </section>
+    <form method="dialog" class="actions">
+      <button value="again" class="primary" data-i18n="playAgain"></button>
+      <button value="" autofocus data-i18n="close"></button>
+    </form>
+  </dialog>
   </div>
 
   <p id="loading" data-i18n="loading" hidden></p>
   <p id="verdictLive" class="sr-only" aria-live="polite"></p>
 
   <div id="controls">
-    <button id="play" type="button"></button>
+    <button id="play" type="button" class="primary"></button>
     <button id="reset" type="button" data-i18n="reset"></button>
+    <span class="divider" aria-hidden="true"></span>
     <label for="speed"><span data-i18n="speed"></span>
       <select id="speed">
         <option value="60">60×</option>
