@@ -2,7 +2,7 @@ import { CalculationMethod, Coordinates, HighLatitudeRule, PrayerTimes } from '.
 
 const MECCA = new Coordinates(21.4225, 39.8262);
 const PRAYERS = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
-const NEEDED = [...PRAYERS, 'sunrise'];
+const IN_ORDER = ['fajr', 'sunrise', 'dhuhr', 'asr', 'maghrib', 'isha'];
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 export function prayerTimes(coords, y, m, d) {
@@ -28,7 +28,9 @@ export function buildEvents(places, { date, t0 }) {
     const coords = new Coordinates(place.lat, place.lon);
     // A place far east or west of Mecca has window prayers on its D-1 or D+1.
     const days = [d - 1, d, d + 1].map(dd => prayerTimes(coords, y, m, dd));
-    if (days.some(pt => NEEDED.some(k => isNaN(pt[k])))) continue; // no sunrise/sunset: polar
+    // Polar: no sunrise/sunset (NaN), or near the polar circle the times come out of order (Asr before Dhuhr).
+    // NaN fails every comparison, so one strict-order check drops both.
+    if (!days.every(pt => IN_ORDER.every((k, i) => i === 0 || pt[IN_ORDER[i - 1]] < pt[k]))) continue;
     for (const pt of days) {
       for (const prayer of PRAYERS) {
         const time = pt[prayer];

@@ -37,6 +37,11 @@ test('a place at 78N 15E in December is dropped', () => {
   assert.equal(buildEvents([{ lat: 78, lon: 15 }], day).events.length, 0);
 });
 
+test('a place at 67N 20E in December is dropped: its times are not NaN but Asr comes before Dhuhr', () => {
+  assert.equal(buildEvents([{ lat: 67, lon: 20 }], day).events.length, 0);
+  assert.equal(buildEvents([{ lat: 64, lon: 20 }], day).events.length, 5); // still in order, kept
+});
+
 test('count array has 1440 slots summing to the event count', () => {
   const { events, counts } = buildEvents(places, day);
   assert.equal(counts.length, 1440);
