@@ -125,6 +125,11 @@ ui.play.addEventListener('click', () => {
   render();
 });
 $('showVerdict').addEventListener('click', () => $('verdict').show()); // no-op if already open
+// A non-modal dialog ignores Esc (closedby would fix that, but Safari lacks it), so close it here.
+// Page-wide, since the user may be on the globe or the bar; close() returns focus to where it was before.
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && !e.defaultPrevented && $('verdict').open) $('verdict').close();
+});
 // The dialog's buttons close it through <form method="dialog">; returnValue says which one.
 $('verdict').addEventListener('close', () => {
   const again = $('verdict').returnValue === 'again';
