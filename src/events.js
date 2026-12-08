@@ -5,7 +5,7 @@ const PRAYERS = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
 const NEEDED = [...PRAYERS, 'sunrise'];
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-function prayerTimes(coords, y, m, d) {
+export function prayerTimes(coords, y, m, d) {
   const params = CalculationMethod.MuslimWorldLeague();
   params.highLatitudeRule = HighLatitudeRule.recommended(coords);
   // adhan reads getFullYear/getMonth/getDate in the runtime zone, so build the date from local parts.

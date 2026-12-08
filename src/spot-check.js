@@ -1,4 +1,5 @@
-import { CalculationMethod, Coordinates, PrayerTimes, HighLatitudeRule } from '../vendor/adhan.esm.js';
+import { Coordinates } from '../vendor/adhan.esm.js';
+import { prayerTimes } from './events.js';
 
 export const SPOT_CITIES = [
   { name: 'Mecca', lat: 21.4225, lon: 39.8262 },
@@ -25,10 +26,7 @@ export async function spotCheck(fetchFn, { year, month, day }, cities = SPOT_CIT
       const body = await res.json();
       const timings = body.code === 200 && body.data?.timings;
       if (!timings) return { status: 'unavailable' };
-      const coords = new Coordinates(lat, lon);
-      const params = CalculationMethod.MuslimWorldLeague();
-      params.highLatitudeRule = HighLatitudeRule.recommended(coords);
-      const mine = new PrayerTimes(coords, new Date(year, month - 1, day), params);
+      const mine = prayerTimes(new Coordinates(lat, lon), year, month, day);
       for (const prayer of PRAYERS) {
         const theirs = new Date(timings[prayer]).getTime();
         if (Number.isNaN(theirs)) return { status: 'unavailable' };

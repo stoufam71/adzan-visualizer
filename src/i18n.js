@@ -36,11 +36,6 @@ export const translations = {
     spotMatch: 'Spot-check: matches the reference',
     spotDiffers: (diffs) => `Spot-check: differs from the reference: ${diffList('en', diffs)}`,
     spotUnavailable: 'Spot-check: unavailable',
-    prayerFajr: prayers.en.fajr,
-    prayerDhuhr: prayers.en.dhuhr,
-    prayerAsr: prayers.en.asr,
-    prayerMaghrib: prayers.en.maghrib,
-    prayerIsha: prayers.en.isha,
   },
   id: {
     title: 'Adakah adzan berkumandang di suatu tempat setiap menit?',
@@ -66,11 +61,6 @@ export const translations = {
     spotMatch: 'Pemeriksaan sampel: sesuai dengan acuan',
     spotDiffers: (diffs) => `Pemeriksaan sampel: berbeda dari acuan: ${diffList('id', diffs)}`,
     spotUnavailable: 'Pemeriksaan sampel: tidak tersedia',
-    prayerFajr: prayers.id.fajr,
-    prayerDhuhr: prayers.id.dhuhr,
-    prayerAsr: prayers.id.asr,
-    prayerMaghrib: prayers.id.maghrib,
-    prayerIsha: prayers.id.isha,
   },
 };
 

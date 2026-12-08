@@ -39,8 +39,7 @@ function renderVerdict() {
   box.hidden = !clock.ended;
   if (!clock.ended) return;
   const v = verdict(counts);
-  const silentMinutes = v.silent.reduce((n, [a, b]) => n + b - a + 1, 0);
-  const headline = v.allCovered ? t(lang, 'verdictTrue', DAY_MINUTES) : t(lang, 'verdictFalse', silentMinutes);
+  const headline = v.allCovered ? t(lang, 'verdictTrue', DAY_MINUTES) : t(lang, 'verdictFalse', v.silentMinutes);
   box.classList.toggle('false', !v.allCovered);
   $('verdictHeadline').textContent = headline;
   $('verdictLive').textContent = headline;

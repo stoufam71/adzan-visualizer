@@ -11,14 +11,14 @@ function silentRanges(counts, n) {
 }
 
 const longest = ranges => Math.max(0, ...ranges.map(([a, b]) => b - a + 1));
+const total = ranges => ranges.reduce((sum, [a, b]) => sum + b - a + 1, 0);
 
 export function tally(counts, elapsed) {
   const silent = silentRanges(counts, elapsed);
-  const silentMinutes = silent.reduce((sum, [a, b]) => sum + b - a + 1, 0);
-  return { elapsed, covered: elapsed - silentMinutes, longestSilence: longest(silent) };
+  return { elapsed, covered: elapsed - total(silent), longestSilence: longest(silent) };
 }
 
 export function verdict(counts) {
   const silent = silentRanges(counts, counts.length);
-  return { allCovered: silent.length === 0, silent, longestSilence: longest(silent) };
+  return { allCovered: silent.length === 0, silent, silentMinutes: total(silent), longestSilence: longest(silent) };
 }

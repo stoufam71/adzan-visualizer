@@ -39,13 +39,16 @@ export function createGlobe(containerId) {
       light = { line: lines.add({ width: 8, material }) };
       pool.push(light);
     }
-    Object.assign(light, { lat, lon, born: nowMs, alive: true });
+    Object.assign(light, { lat, lon, born: nowMs, alive: true, risen: false });
     drawLight(light, 0);
   }
 
   function drawLight(light, age) {
-    const h = LIGHT_HEIGHT_M * Math.max(0.01, Math.min(1, age / RISE_MS));
-    light.line.positions = C.Cartesian3.fromDegreesArrayHeights([light.lon, light.lat, 0, light.lon, light.lat, h]);
+    if (!light.risen) { // geometry is fixed once fully risen; only the alpha changes after that
+      const h = LIGHT_HEIGHT_M * Math.max(0.01, Math.min(1, age / RISE_MS));
+      light.line.positions = C.Cartesian3.fromDegreesArrayHeights([light.lon, light.lat, 0, light.lon, light.lat, h]);
+      light.risen = age >= RISE_MS;
+    }
     light.line.material.uniforms.color.alpha = age < RISE_MS ? 1 : 1 - (age - RISE_MS) / (LIFE_MS - RISE_MS);
     light.line.show = true;
   }

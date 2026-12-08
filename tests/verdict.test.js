@@ -9,12 +9,12 @@ const countsWithZeros = zeros => {
 };
 
 test('all minutes covered: verdict TRUE, no silent ranges, longest silence 0', () => {
-  assert.deepEqual(verdict(countsWithZeros([])), { allCovered: true, silent: [], longestSilence: 0 });
+  assert.deepEqual(verdict(countsWithZeros([])), { allCovered: true, silent: [], silentMinutes: 0, longestSilence: 0 });
 });
 
 test('zeros at 100-104 and 900: verdict FALSE with merged ranges, longest 5', () => {
   assert.deepEqual(verdict(countsWithZeros([100, 101, 102, 103, 104, 900])), {
-    allCovered: false, silent: [[100, 104], [900, 900]], longestSilence: 5,
+    allCovered: false, silent: [[100, 104], [900, 900]], silentMinutes: 6, longestSilence: 5,
   });
 });
 
