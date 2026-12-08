@@ -23,8 +23,11 @@ export const translations = {
     clockLabel: 'Simulated time',
     utcTime: 'UTC',
     meccaTime: 'Mecca',
-    loading: 'Building the grid and adzan events…',
-    loadFailed: 'Could not load the globe or the land data. Check your connection and reload the page.',
+    placeSet: 'Places',
+    setMosques: 'Mosques',
+    setGrid: 'Land grid',
+    loading: 'Loading the places and building adzan events…',
+    loadFailed: 'Could not load the globe or the place data. Check your connection and reload the page.',
     tally: (checked, covered, longest) =>
       `Minutes checked: ${num('en', checked)} / 1,440 · Minutes with adzan: ${num('en', covered)} · Longest silence so far: ${minutes('en', longest)}`,
     verdictTrue: (total) => `TRUE: adzan was called somewhere in every one of ${num('en', total)} minutes`,
@@ -33,6 +36,11 @@ export const translations = {
     silentMinutesHeading: 'Silent minutes',
     assumption: (spacing, method, date) =>
       `Places: land grid points every ${spacing}° · Method: ${method} · Date: ${date}`,
+    assumptionMosques: (count, snapshot, method, date) =>
+      `Places: ${num('en', count)} mosques mapped in OpenStreetMap as of ${snapshot} · Method: ${method} · Date: ${date}`,
+    summaryHeading: 'Every place set',
+    summaryLine: (name, allCovered, silent) => (allCovered ? `${name}: TRUE` : `${name}: FALSE, ${minutes('en', silent)} silent`),
+    playing: 'playing',
     spotChecking: 'Spot-check: checking…',
     spotMatch: 'Spot-check: matches the reference',
     spotDiffers: (diffs) => `Spot-check: differs from the reference: ${diffList('en', diffs)}`,
@@ -49,8 +57,11 @@ export const translations = {
     clockLabel: 'Waktu simulasi',
     utcTime: 'UTC',
     meccaTime: 'Makkah',
-    loading: 'Menyusun grid dan peristiwa adzan…',
-    loadFailed: 'Globe atau data daratan gagal dimuat. Periksa koneksi lalu muat ulang halaman.',
+    placeSet: 'Tempat',
+    setMosques: 'Masjid',
+    setGrid: 'Grid daratan',
+    loading: 'Memuat tempat dan menyusun peristiwa adzan…',
+    loadFailed: 'Globe atau data tempat gagal dimuat. Periksa koneksi lalu muat ulang halaman.',
     tally: (checked, covered, longest) =>
       `Menit diperiksa: ${num('id', checked)} / 1.440 · Menit dengan adzan: ${num('id', covered)} · Hening terpanjang sejauh ini: ${minutes('id', longest)}`,
     verdictTrue: (total) => `BENAR: adzan berkumandang di suatu tempat pada setiap dari ${num('id', total)} menit`,
@@ -59,6 +70,11 @@ export const translations = {
     silentMinutesHeading: 'Menit tanpa adzan',
     assumption: (spacing, method, date) =>
       `Tempat: titik grid daratan setiap ${spacing}° · Metode: ${method} · Tanggal: ${date}`,
+    assumptionMosques: (count, snapshot, method, date) =>
+      `Tempat: ${num('id', count)} masjid yang dipetakan di OpenStreetMap per ${snapshot} · Metode: ${method} · Tanggal: ${date}`,
+    summaryHeading: 'Semua kumpulan tempat',
+    summaryLine: (name, allCovered, silent) => (allCovered ? `${name}: BENAR` : `${name}: SALAH, ${minutes('id', silent)} tanpa adzan`),
+    playing: 'sedang diputar',
     spotChecking: 'Pemeriksaan sampel: sedang memeriksa…',
     spotMatch: 'Pemeriksaan sampel: sesuai dengan acuan',
     spotDiffers: (diffs) => `Pemeriksaan sampel: berbeda dari acuan: ${diffList('id', diffs)}`,

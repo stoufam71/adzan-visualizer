@@ -23,11 +23,14 @@
     <p id="tally"></p>
     <p id="assumption"></p>
     <p id="spot"></p>
+    <p id="credit"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a></p>
   </header>
 
   <section id="verdict" hidden>
     <p id="verdictHeadline"></p>
     <p id="verdictLongest"></p>
+    <h2 data-i18n="summaryHeading"></h2>
+    <ul id="summary"></ul>
     <p id="verdictAssumption"></p>
     <div id="silent">
       <h2 data-i18n="silentMinutesHeading"></h2>
@@ -50,7 +53,13 @@
         <option value="960">960×</option>
       </select>
     </label>
-    <label><span data-i18n="gridSpacing"></span>
+    <label><span data-i18n="placeSet"></span>
+      <select id="set">
+        <option value="mosques" data-i18n="setMosques" selected></option>
+        <option value="grid" data-i18n="setGrid"></option>
+      </select>
+    </label>
+    <label id="spacingLabel"><span data-i18n="gridSpacing"></span>
       <select id="spacing">
         <option value="2" selected>2°</option>
         <option value="5">5°</option>

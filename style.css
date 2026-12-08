@@ -28,6 +28,8 @@ html, body {
 #panel h1 { margin: 0 0 6px; font-size: 18px; }
 #panel p { margin: 2px 0; }
 #tally { color: #7dffa8; }
+#credit { font-size: 12px; opacity: 0.8; }
+#credit a { color: inherit; }
 
 #controls {
   bottom: 32px; /* clears the Cesium credit line */
@@ -47,6 +49,7 @@ html, body {
 #controls button { border: none; cursor: pointer; }
 #play { background: #2e7d32; color: #fff; font-weight: bold; min-width: 90px; }
 #controls label { display: flex; align-items: center; gap: 6px; font-size: 14px; }
+#controls label[hidden] { display: none; }
 
 #loading {
   top: 50%;
@@ -67,8 +70,9 @@ html, body {
 #verdict p { margin: 4px 0; }
 #verdictHeadline { font-size: 24px; font-weight: bold; }
 #verdict.false { border-color: #ff6b5a; }
+#verdict h2 { font-size: 15px; margin: 10px 0 4px; }
+#summary { margin: 0; padding-left: 20px; font-variant-numeric: tabular-nums; }
 #silent { display: flex; flex-direction: column; min-height: 0; }
-#silent h2 { font-size: 15px; margin: 10px 0 4px; }
 #silentList {
   overflow-y: auto;
   min-height: 3em;
@@ -94,4 +98,5 @@ html, body {
   #controls { gap: 6px 8px; padding: 8px; }
   #controls label { font-size: 12px; }
   #verdictHeadline { font-size: 18px; }
+  #verdictAssumption { display: none; }
 }

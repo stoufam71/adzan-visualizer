@@ -17,7 +17,8 @@ test('en and id have identical keys, no empty values, matching function-ness', (
 test('function entries return non-empty strings in both languages', () => {
   const sample = {
     tally: [100, 90, 3], verdictTrue: [1440], verdictFalse: [5], longestSilence: [7],
-    assumption: [2, 'Muslim World League', '2026-12-08'], spotDiffers: [[{ city: 'Jakarta', prayer: 'fajr', minutes: 2 }]],
+    assumption: [2, 'Muslim World League', '2026-12-08'], assumptionMosques: [123456, '2026-12-07', 'Muslim World League', '2026-12-08'],
+    summaryLine: ['Mosques', false, 12], spotDiffers: [[{ city: 'Jakarta', prayer: 'fajr', minutes: 2 }]],
   };
   for (const lang of ['en', 'id']) {
     for (const [k, args] of Object.entries(sample)) {
@@ -50,4 +51,22 @@ test('verdict and spot-check strings carry their numbers and details', () => {
   assert.match(t('en', 'verdictFalse', 12), /12/);
   assert.match(t('id', 'spotDiffers', [{ city: 'Jakarta', prayer: 'fajr', minutes: 2 }]), /Jakarta.*Subuh.*2/);
   assert.match(t('en', 'spotDiffers', [{ city: 'Jakarta', prayer: 'fajr', minutes: 2 }]), /Jakarta.*Fajr.*2/);
+});
+
+test('the Mosques assumption carries the formatted count, snapshot, method and date in both languages', () => {
+  const args = [123456, '2026-12-07', 'Muslim World League', '2026-12-08'];
+  assert.match(t('en', 'assumptionMosques', ...args), /123,456 mosques.*OpenStreetMap.*2026-12-07.*Muslim World League.*2026-12-08/);
+  assert.match(t('id', 'assumptionMosques', ...args), /123\.456 masjid.*OpenStreetMap.*2026-12-07.*Muslim World League.*2026-12-08/);
+});
+
+test('a FALSE summary line carries its silent minutes and a TRUE line does not', () => {
+  for (const lang of ['en', 'id']) {
+    assert.match(t(lang, 'summaryLine', 'X', false, 271), /271/);
+    assert.doesNotMatch(t(lang, 'summaryLine', 'X', true, 0), /\d/);
+  }
+});
+
+test('both languages name the playing set', () => {
+  assert.equal(t('en', 'playing'), 'playing');
+  assert.equal(t('id', 'playing'), 'sedang diputar');
 });

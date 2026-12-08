@@ -1,6 +1,8 @@
 // Page wiring: builds places and events, runs the frame loop, renders the panel and verdict.
 import { landGrid } from './places.js';
-import { meccaDay, buildEvents } from './events.js';
+import { mosquePlaces } from './place-sets.js';
+import { meccaDay, buildEventsSliced } from './events.js';
+import { pickEvenly } from './thin.js';
 import { tally, verdict } from './verdict.js';
 import { spotCheck } from './spot-check.js';
 import { defaultLanguage, t } from './i18n.js';
@@ -9,11 +11,13 @@ import { createClock, DAY_MINUTES } from './playback.js';
 
 const METHOD = 'Muslim World League';
 const $ = (id) => document.getElementById(id);
-const ui = { speed: $('speed'), spacing: $('spacing'), lang: $('lang'), play: $('play'), reset: $('reset') };
+const ui = { speed: $('speed'), set: $('set'), spacing: $('spacing'), lang: $('lang'), play: $('play'), reset: $('reset') };
+const SET_KEYS = ['mosques', 2, 5, 10]; // summary order: Mosques, then the land grid at each spacing
 
 let lang = defaultLanguage(navigator.language);
 let spot = { status: 'checking' };
-let spacing = Number(ui.spacing.value);
+const sets = {}; // key -> { events, counts }, all built once at load
+let mosqueInfo = null; // { mosqueCount, snapshot }
 let counts = new Uint16Array(DAY_MINUTES);
 let clock = createClock([], new Date());
 let shownMinute = -1;
@@ -24,6 +28,8 @@ const timeFormat = (timeZone) => new Intl.DateTimeFormat('en-GB', { hour: '2-dig
 const utc = timeFormat('UTC');
 const mecca = timeFormat('Asia/Riyadh');
 const atMinute = (m) => new Date(day.t0.getTime() + m * 60000);
+const activeKey = () => (ui.set.value === 'mosques' ? 'mosques' : Number(ui.spacing.value));
+const setName = (key) => (key === 'mosques' ? t(lang, 'setMosques') : `${t(lang, 'setGrid')} ${key}°`);
 
 function renderPanel() {
   shownMinute = Math.floor(clock.minute);
@@ -45,6 +51,17 @@ function renderVerdict() {
   $('verdictLive').textContent = headline;
   $('verdictLongest').textContent = t(lang, 'longestSilence', v.longestSilence);
   $('verdictAssumption').textContent = $('assumption').textContent;
+  $('summary').replaceChildren(...SET_KEYS.map((key) => {
+    const li = document.createElement('li');
+    const s = verdict(sets[key].counts);
+    li.textContent = t(lang, 'summaryLine', setName(key), s.allCovered, s.silentMinutes);
+    if (key === activeKey()) {
+      const tag = document.createElement('strong');
+      tag.textContent = ` (${t(lang, 'playing')})`;
+      li.append(tag);
+    }
+    return li;
+  }));
   $('silent').hidden = v.allCovered;
   // Ranges are inclusive minutes since t0, shown as UTC clock times.
   $('silentList').replaceChildren(...v.silent.map(([a, b]) => {
@@ -64,32 +81,35 @@ function render() {
   document.documentElement.lang = lang;
   document.title = t(lang, 'title');
   for (const el of document.querySelectorAll('[data-i18n]')) el.textContent = t(lang, el.dataset.i18n);
-  $('assumption').textContent = t(lang, 'assumption', spacing, METHOD, day.date);
+  $('spacingLabel').hidden = ui.set.value === 'mosques';
+  $('assumption').textContent = activeKey() !== 'mosques' ? t(lang, 'assumption', activeKey(), METHOD, day.date)
+    : mosqueInfo ? t(lang, 'assumptionMosques', mosqueInfo.mosqueCount, mosqueInfo.snapshot, METHOD, day.date) : '';
   renderPanel();
   renderVerdict();
   renderSpot();
 }
 
-async function build(land) {
-  $('loading').hidden = false;
-  for (const el of Object.values(ui)) el.disabled = true;
-  await new Promise((r) => requestAnimationFrame(() => setTimeout(r))); // let the loading text paint
-  const built = buildEvents(landGrid(land, spacing), day);
-  counts = built.counts;
-  clock = createClock(built.events, day.t0);
+// Restarts the day with the selected place set.
+function start() {
+  ({ counts } = sets[activeKey()]);
+  clock = createClock(sets[activeKey()].events, day.t0);
   clock.speed = Number(ui.speed.value);
   globe.clearLights();
-  for (const el of Object.values(ui)) el.disabled = false;
-  $('loading').hidden = true;
   render();
+}
+
+async function getJson(url) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
+  return res.json();
 }
 
 let last = performance.now();
 function frame(now) {
   const { crossed, ended } = clock.tick(now - last);
   last = now;
-  for (const e of crossed) globe.addLight(e.place, now);
-  globe.advanceLights(now);
+  globe.advanceLights(now); // first, so lights that just died free their slots
+  for (const e of pickEvenly(crossed, globe.freeLights())) globe.addLight(e.place, now);
   globe.applyCamera(clock.minute, now); // keeps running while paused so the camera can ease back
   if (ended) render();
   else if (Math.floor(clock.minute) !== shownMinute) renderPanel();
@@ -110,6 +130,8 @@ ui.reset.addEventListener('click', () => {
   render();
 });
 ui.speed.addEventListener('change', () => { clock.speed = Number(ui.speed.value); });
+ui.set.addEventListener('change', start);
+ui.spacing.addEventListener('change', start);
 ui.lang.addEventListener('change', () => { lang = ui.lang.value; render(); });
 
 // Controls stay disabled and the loading box turns into an error line.
@@ -129,11 +151,15 @@ const [year, month, dayOfMonth] = day.date.split('-').map(Number);
 spotCheck(fetch.bind(globalThis), { year, month, day: dayOfMonth }).then((r) => { spot = r; renderSpot(); }); // never awaited
 try {
   globe = createGlobe('globe');
-  const res = await fetch('data/ne_110m_land.geojson');
-  if (!res.ok) throw new Error(`land data: HTTP ${res.status}`);
-  const land = await res.json();
-  ui.spacing.addEventListener('change', () => { spacing = Number(ui.spacing.value); build(land).catch(showLoadError); });
-  await build(land);
+  const [land, mosqueData] = await Promise.all([getJson('data/ne_110m_land.geojson'), getJson('data/mosques.json')]);
+  const mosques = mosquePlaces(mosqueData);
+  mosqueInfo = { mosqueCount: mosques.mosqueCount, snapshot: mosques.snapshot };
+  const pause = () => new Promise((r) => setTimeout(r)); // lets the loading text and globe paint between slices
+  sets.mosques = await buildEventsSliced(mosques.places, day, { pause });
+  for (const s of [2, 5, 10]) sets[s] = await buildEventsSliced(landGrid(land, s), day, { pause });
+  for (const el of Object.values(ui)) el.disabled = false;
+  $('loading').hidden = true;
+  start();
   requestAnimationFrame(frame);
 } catch (err) {
   showLoadError(err);
