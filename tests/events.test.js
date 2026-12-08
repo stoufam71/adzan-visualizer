@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { meccaDay, buildEvents } from '../src/events.js';
+import { meccaDay, buildEvents, buildEventsSliced } from '../src/events.js';
 
 const now = new Date('2026-12-08T04:00:00Z');
 const day = meccaDay(now);
@@ -61,4 +61,32 @@ test('results do not depend on the runtime time zone', () => {
     console.log(JSON.stringify({ t0: day.t0, events, counts: [...counts] }));`;
   const run = TZ => execFileSync(process.execPath, ['--input-type=module', '-e', script], { env: { ...process.env, TZ } }).toString();
   assert.equal(run('America/New_York'), run('Asia/Jakarta'));
+});
+
+const noPause = async () => {};
+
+test('sliced building with slices of 2 gives the same events and counts as buildEvents', async () => {
+  assert.deepEqual(await buildEventsSliced(places, day, { slice: 2, pause: noPause }), buildEvents(places, day));
+});
+
+test('sliced building pauses once between each pair of slices and not after the last', async () => {
+  let pauses = 0;
+  await buildEventsSliced(places, day, { slice: 2, pause: async () => { pauses++; } }); // 5 places -> 3 slices
+  assert.equal(pauses, 2);
+});
+
+test('counts-only mode returns the same counts and no events', async () => {
+  const { events, counts } = await buildEventsSliced(places, day, { slice: 2, pause: noPause, keepEvents: false });
+  assert.deepEqual(counts, buildEvents(places, day).counts);
+  assert.deepEqual(events, []);
+});
+
+test('AE5: sliced building drops a place at 67N 20E in December', async () => {
+  assert.equal((await buildEventsSliced([{ lat: 67, lon: 20 }], day, { pause: noPause })).events.length, 0);
+});
+
+test('an empty place list gives zero counts and no events', async () => {
+  const { events, counts } = await buildEventsSliced([], day, { pause: noPause });
+  assert.deepEqual(events, []);
+  assert.ok(counts.length === 1440 && counts.every(c => c === 0));
 });

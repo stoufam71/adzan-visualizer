@@ -1,13 +1,15 @@
-import { CalculationMethod, Coordinates, HighLatitudeRule, PrayerTimes } from '../vendor/adhan.esm.js';
+import { CalculationMethod, Coordinates, HighLatitudeRule, PrayerTimes, Rounding } from '../vendor/adhan.esm.js';
 
 const MECCA = new Coordinates(21.4225, 39.8262);
 const PRAYERS = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
 const IN_ORDER = ['fajr', 'sunrise', 'dhuhr', 'asr', 'maghrib', 'isha'];
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-export function prayerTimes(coords, y, m, d) {
+// exact: keep seconds instead of rounding to the nearest minute.
+export function prayerTimes(coords, y, m, d, exact = false) {
   const params = CalculationMethod.MuslimWorldLeague();
   params.highLatitudeRule = HighLatitudeRule.recommended(coords);
+  if (exact) params.rounding = Rounding.None;
   // adhan reads getFullYear/getMonth/getDate in the runtime zone, so build the date from local parts.
   return new PrayerTimes(coords, new Date(y, m - 1, d), params);
 }
@@ -41,5 +43,22 @@ export function buildEvents(places, { date, t0 }) {
   events.sort((a, b) => a.time - b.time);
   const counts = new Uint16Array(1440);
   for (const e of events) counts[Math.floor((e.time - t0) / 60000)]++;
+  return { events, counts };
+}
+
+/**
+ * Same result as buildEvents, built `slice` places at a time with `await pause()` between slices,
+ * so a page can paint while large place sets build. keepEvents false returns counts only.
+ */
+export async function buildEventsSliced(places, day, { slice = 5000, pause, keepEvents = true }) {
+  const events = [];
+  const counts = new Uint16Array(1440);
+  for (let i = 0; i < places.length; i += slice) {
+    if (i > 0) await pause();
+    const part = buildEvents(places.slice(i, i + slice), day);
+    for (let k = 0; k < counts.length; k++) counts[k] += part.counts[k];
+    if (keepEvents) for (const e of part.events) events.push(e);
+  }
+  events.sort((a, b) => a.time - b.time); // stable, so equal times keep place order as in buildEvents
   return { events, counts };
 }
