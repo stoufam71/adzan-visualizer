@@ -1,0 +1,80 @@
+body, html {
+  margin: 0;
+  padding: 0;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+  font-family: Arial, sans-serif;
+}
+#globeContainer {
+  width: 100vw;
+  height: 100vh;
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+#controls {
+  position: absolute;
+  bottom: 30px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  z-index: 10;
+}
+#playBtn {
+  padding: 12px 32px;
+  font-size: 1.2em;
+  border: none;
+  border-radius: 8px;
+  background: #2e7d32;
+  color: white;
+  cursor: pointer;
+  margin-bottom: 10px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+}
+#playBtn:hover {
+  background: #388e3c;
+}
+#info {
+  color: #222;
+  background: rgba(255,255,255,0.85);
+  padding: 8px 16px;
+  border-radius: 6px;
+  font-size: 1em;
+  min-width: 220px;
+  text-align: center;
+}
+#speedControl {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-bottom: 10px;
+}
+#speedControl label {
+  font-size: 1em;
+  margin-bottom: 4px;
+}
+#speedRange {
+  width: 200px;
+}
+#speedValue {
+  font-weight: bold;
+  margin-left: 4px;
+}
+#controls button {
+  margin: 0 4px 10px 4px;
+}
+#prayerFilter {
+  display: flex;
+  align-items: center;
+  margin-bottom: 10px;
+  gap: 8px;
+}
+#prayerSelect {
+  font-size: 1em;
+  padding: 4px 8px;
+  border-radius: 4px;
+  border: 1px solid #bbb;
+} 

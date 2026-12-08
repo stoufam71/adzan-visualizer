@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Adzan Visualizer</title>
+  <link rel="stylesheet" href="style.css" />
+  <!-- CesiumJS CDN -->
+  <link href="https://cesium.com/downloads/cesiumjs/releases/1.113/Build/Cesium/Widgets/widgets.css" rel="stylesheet">
+  <script>
+    window.CESIUM_BASE_URL = "https://cesium.com/downloads/cesiumjs/releases/1.113/Build/Cesium/";
+  </script>
+  <script src="https://cesium.com/downloads/cesiumjs/releases/1.113/Build/Cesium/Cesium.js"></script>
+</head>
+<body>
+  <div id="globeContainer"></div>
+  <div id="controls">
+    <button id="playBtn">Play Simulation</button>
+    <button id="pauseBtn" disabled>Pause</button>
+    <button id="resetBtn" disabled>Reset</button>
+    <button id="showMarksBtn">Show the mark</button>
+    <div id="prayerFilter">
+      <label for="prayerSelect">Show prayers:</label>
+      <select id="prayerSelect" multiple size="5">
+        <option value="Fajr">Fajr</option>
+        <option value="Dhuhr">Dhuhr</option>
+        <option value="Asr">Asr</option>
+        <option value="Maghrib">Maghrib</option>
+        <option value="Isha">Isha</option>
+        <option value="All">All</option>
+      </select>
+    </div>
+    <div id="speedControl">
+      <label for="speedRange">Speed: <span id="speedValue">1x</span></label>
+      <input type="range" id="speedRange" min="1" max="3600" step="1" value="1">
+    </div>
+    <div id="info"></div>
+  </div>
+  <script src="main.js"></script>
+</body>
+</html> 
