@@ -1,17 +1,20 @@
 // Page wiring: builds places and events, runs the frame loop, renders the panel and verdict.
-import { landGrid } from './places.js';
+import { landRows } from './places.js';
 import { mosquePlaces } from './place-sets.js';
 import { meccaDay, buildEventsSliced } from './events.js';
 import { pickEvenly } from './thin.js';
 import { tally, verdict } from './verdict.js';
 import { spotCheck } from './spot-check.js';
-import { defaultLanguage, t } from './i18n.js';
-import { createGlobe } from './globe.js';
+import { defaultLanguage, prayerName, t } from './i18n.js';
+import { createGlobe, PRAYER_RGB } from './globe.js';
 import { createClock, DAY_MINUTES } from './playback.js';
+
+// Popover is newer than the rest of the page's APIs; the polyfill applies itself and loads only where it's missing.
+if (!Object.hasOwn(HTMLElement.prototype, 'popover')) await import('../vendor/popover-polyfill.min.js');
 
 const METHOD = 'Muslim World League';
 const $ = (id) => document.getElementById(id);
-const ui = { speed: $('speed'), set: $('set'), spacing: $('spacing'), lang: $('lang'), play: $('play'), reset: $('reset') };
+const ui = { speed: $('speed'), set: $('set'), spacing: $('spacing'), lang: $('lang'), play: $('play'), reset: $('reset'), sun: $('sun') };
 const GRID_SPACINGS = [2, 5, 10];
 const SET_KEYS = ['mosques', ...GRID_SPACINGS]; // summary order
 
@@ -24,7 +27,7 @@ let clock = createClock([], new Date());
 let shownMinute = -1;
 
 const day = meccaDay(new Date());
-let globe; // created in the boot block so a missing Cesium shows the error line
+let globe; // created in the boot block so a missing globe.gl shows the error line
 const timeFormat = (timeZone) => new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone });
 const utc = timeFormat('UTC');
 const mecca = timeFormat('Asia/Riyadh');
@@ -43,8 +46,8 @@ function renderPanel() {
 
 function renderVerdict() {
   const box = $('verdict');
-  box.hidden = !clock.ended;
-  if (!clock.ended) return;
+  $('showVerdict').hidden = !clock.ended; // stays visible while the dialog is open, so closing returns focus to it
+  if (!clock.ended) return box.close(); // no-op when already closed
   const v = verdict(counts);
   const headline = v.allCovered ? t(lang, 'verdictTrue', DAY_MINUTES) : t(lang, 'verdictFalse', v.silentMinutes);
   box.classList.toggle('false', !v.allCovered);
@@ -81,11 +84,19 @@ function renderSpot() {
 function render() {
   document.documentElement.lang = lang;
   document.title = t(lang, 'title');
+  $('globe').setAttribute('aria-label', t(lang, 'globeLabel'));
   for (const el of document.querySelectorAll('[data-i18n]')) el.textContent = t(lang, el.dataset.i18n);
   const key = activeKey();
   $('spacingLabel').hidden = key === 'mosques';
   if (key !== 'mosques') $('assumption').textContent = t(lang, 'assumption', key, METHOD, day.date);
   else $('assumption').textContent = mosqueInfo ? t(lang, 'assumptionMosques', mosqueInfo.mosqueCount, mosqueInfo.snapshot, METHOD, day.date) : '';
+  $('legend').replaceChildren(...Object.entries(PRAYER_RGB).map(([prayer, rgb]) => {
+    const key = document.createElement('span');
+    const swatch = document.createElement('i');
+    swatch.style.background = `rgb(${rgb})`;
+    key.append(swatch, prayerName(lang, prayer));
+    return key;
+  }));
   renderPanel();
   renderVerdict();
   renderSpot();
@@ -112,24 +123,44 @@ function frame(now) {
   const { crossed, ended } = clock.tick(now - last);
   last = now;
   globe.advanceLights(now); // first, so lights that just died free their slots
-  if (crossed.length) for (const e of pickEvenly(crossed, globe.freeLights())) globe.addLight(e.place, now);
+  if (crossed.length) for (const e of pickEvenly(crossed, globe.freeLights())) globe.addLight(e.place, now, e.prayer);
   globe.applyCamera(clock.minute, now); // keeps running while paused so the camera can ease back
-  if (ended) render();
-  else if (Math.floor(clock.minute) !== shownMinute) renderPanel();
+  globe.setSun(ui.sun.checked ? atMinute(clock.minute) : null); // read every frame, so toggling never restarts the run
+  if (ended) {
+    render();
+    $('verdict').show(); // only when the day ends, so a closed verdict stays closed across re-renders
+  } else if (Math.floor(clock.minute) !== shownMinute) renderPanel();
   requestAnimationFrame(frame);
 }
 
+function restart() {
+  clock.reset();
+  globe.clearLights();
+}
 ui.play.addEventListener('click', () => {
-  if (clock.ended) {
-    clock.reset();
-    globe.clearLights();
-  }
+  if (clock.ended) restart();
   clock.playing = !clock.playing;
   render();
 });
+$('showVerdict').addEventListener('click', () => $('verdict').show()); // no-op if already open
+// A non-modal dialog ignores Esc (closedby would fix that, but Safari lacks it), so close it here.
+// Page-wide, since the user may be on the globe or the bar; close() returns focus to where it was before.
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape' || e.defaultPrevented || !$('verdict').open) return;
+  if ($('settings').matches(':popover-open')) return; // that Esc closes the settings popover; one layer per press
+  $('verdict').close();
+});
+// The dialog's buttons close it through <form method="dialog">; returnValue says which one.
+$('verdict').addEventListener('close', () => {
+  const again = $('verdict').returnValue === 'again';
+  $('verdict').returnValue = ''; // Esc or close() set no value, so clear it for next time
+  if (!again) return;
+  restart();
+  clock.playing = true;
+  render();
+});
 ui.reset.addEventListener('click', () => {
-  clock.reset();
-  globe.clearLights();
+  restart();
   render();
 });
 ui.speed.addEventListener('change', () => { clock.speed = Number(ui.speed.value); });
@@ -147,6 +178,7 @@ function showLoadError(err) {
 }
 
 ui.lang.value = lang;
+$('more').open = matchMedia('(min-width: 601px)').matches; // folded on phones, where the globe needs the room
 for (const el of Object.values(ui)) el.disabled = true;
 $('loading').hidden = false;
 render();
@@ -157,9 +189,19 @@ try {
   const [land, mosqueData] = await Promise.all([getJson('data/ne_110m_land.geojson'), getJson('data/mosques.json')]);
   const mosques = mosquePlaces(mosqueData);
   mosqueInfo = { mosqueCount: mosques.mosqueCount, snapshot: mosques.snapshot };
-  const pause = () => new Promise((r) => setTimeout(r)); // lets the loading text and globe paint between slices
-  sets.mosques = await buildEventsSliced(mosques.places, day, { pause });
-  for (const s of GRID_SPACINGS) sets[s] = await buildEventsSliced(landGrid(land, s), day, { pause });
+  await new Promise((r) => requestAnimationFrame(() => setTimeout(r))); // let the loading text paint
+  // Grids and events are built in ~20 ms pieces (on desktop), yielding in between so the page stays responsive.
+  const pause = () => globalThis.scheduler?.yield?.() ?? new Promise((r) => setTimeout(r));
+  sets.mosques = await buildEventsSliced(mosques.places, day, { slice: 300, pause });
+  for (const spacing of GRID_SPACINGS) {
+    const places = [];
+    let rows = 0;
+    for (const row of landRows(land, spacing)) {
+      places.push(...row);
+      if (++rows % 10 === 0) await pause();
+    }
+    sets[spacing] = await buildEventsSliced(places, day, { slice: 300, pause });
+  }
   for (const el of Object.values(ui)) el.disabled = false;
   $('loading').hidden = true;
   start();

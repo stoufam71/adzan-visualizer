@@ -1,3 +1,4 @@
+:root { color-scheme: dark; } /* native selects, their pickers, checkboxes and scrollbars render dark */
 html, body {
   margin: 0;
   height: 100%;
@@ -10,8 +11,9 @@ html, body {
 
 #hud, #controls, #loading { position: absolute; z-index: 10; }
 #panel, #controls, #verdict, #loading {
-  background: rgba(10, 14, 20, 0.82);
-  border-radius: 8px;
+  background: rgba(10, 14, 20, 0.86);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 10px;
 }
 
 /* Panel and verdict share one column so they never overlap; it stops above the controls. */
@@ -28,11 +30,62 @@ html, body {
 #panel h1 { margin: 0 0 6px; font-size: 18px; }
 #panel p { margin: 2px 0; }
 #tally { color: #7dffa8; }
-#credit { font-size: 12px; opacity: 0.8; }
+#legend { display: flex; flex-wrap: wrap; gap: 2px 14px; }
+#legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; }
+
+/* Info panel: the legend, assumptions and spot-check fold away under a summary. */
+#more summary {
+  display: flex;
+  align-items: center;
+  gap: 0.6ch;
+  width: fit-content;
+  margin-top: 4px;
+  border-radius: 4px;
+  color: #b8c0cc;
+  font-size: 13px;
+  list-style: none; /* hides the default triangle */
+  cursor: pointer;
+}
+#more summary::-webkit-details-marker { display: none; } /* the same, for older Safari */
+#more summary:hover { color: #f2f2f2; }
+#more summary::before { /* chevron: points right when closed, down when open */
+  content: "";
+  width: 0.45em;
+  height: 0.45em;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  rotate: -45deg;
+}
+#more[open] summary::before { rotate: 45deg; }
+#more[open] summary { margin-bottom: 4px; }
+@media (prefers-reduced-motion: no-preference) {
+  #more summary::before { transition: rotate 0.2s; }
+}
+
+/* Controls: one look for every button and select, with clear hover, focus and disabled states. */
+button, select {
+  font: inherit;
+  font-size: 14px;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 6px;
+  background: #1b222c;
+  color: inherit;
+  cursor: pointer;
+}
+select { padding: 0 8px; }
+:is(button, select):hover:not(:disabled) { background: #263142; border-color: rgba(255, 255, 255, 0.32); }
+button.primary { background: #2e7d32; border-color: #2e7d32; color: #fff; font-weight: 600; }
+button.primary:hover:not(:disabled) { background: #388e3c; border-color: #388e3c; }
+:is(button, select, input):disabled { opacity: 0.5; cursor: not-allowed; }
+input[type="checkbox"] { width: 18px; height: 18px; margin: 0; cursor: pointer; }
+:focus-visible { outline: 2px solid #7dffa8; outline-offset: 2px; }
+#credit { font-size: 12px; opacity: 0.8; margin: 6px 0 0; }
 #credit a { color: inherit; }
 
 #controls {
-  bottom: 32px; /* clears the Cesium credit line */
+  bottom: 24px;
   left: 50%;
   transform: translateX(-50%);
   display: flex;
@@ -45,11 +98,33 @@ html, body {
   max-width: calc(100% - 24px);
   box-sizing: border-box;
 }
-#controls button, #controls select { font: inherit; padding: 6px 12px; border-radius: 6px; }
-#controls button { border: none; cursor: pointer; }
-#play { background: #2e7d32; color: #fff; font-weight: bold; min-width: 90px; }
-#controls label { display: flex; align-items: center; gap: 6px; font-size: 14px; }
-#controls label[hidden] { display: none; }
+#play { min-width: 90px; }
+#settingsButton { display: inline-flex; align-items: center; gap: 6px; }
+.divider { align-self: stretch; width: 1px; background: rgba(255, 255, 255, 0.15); }
+
+/* Settings: a popover panel just above the bar (a bottom sheet on phones). */
+#settings {
+  inset: auto auto 96px 50%; /* replaces the UA's centred box: bottom 96px clears the one-row bar */
+  translate: -50% 0;
+  margin: 0;
+  width: min(320px, calc(100% - 24px));
+  box-sizing: border-box;
+  padding: 14px 16px;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 10px;
+  background: #0a0e14; /* opaque: on phones it sits over the bar */
+  color: inherit;
+}
+/* The polyfill marks open popovers with a class; :is() keeps the rule valid where :popover-open is unknown. */
+#settings:is(:popover-open, .\:popover-open) { display: flex; flex-direction: column; gap: 10px; }
+@supports not selector(:popover-open) {
+  #settings:not(.\:popover-open) { display: none; } /* hidden until the polyfill has loaded */
+}
+#settings h2 { margin: 0 0 2px; font-size: 15px; }
+#settings label { display: flex; justify-content: space-between; align-items: center; gap: 16px; font-size: 14px; color: #c9d1db; cursor: pointer; }
+#settings label[hidden] { display: none; }
+#settings select { min-width: 9em; }
+#settings .close { align-self: flex-end; margin-top: 4px; }
 
 #loading {
   top: 50%;
@@ -59,20 +134,29 @@ html, body {
   padding: 12px 18px;
 }
 
+/* Verdict: a non-modal <dialog> in the hud column, under the panel, so it never covers the controls. */
 #verdict {
+  position: static; /* undo the UA's centred absolute box */
+  inset: auto;
+  width: auto;
+  max-width: none;
+  max-height: none;
   min-height: 0;
-  display: flex;
-  flex-direction: column;
+  margin: 0;
+  box-sizing: border-box;
   padding: 16px 20px;
   border: 2px solid #22ff66;
+  color: inherit;
 }
-#verdict[hidden], #silent[hidden] { display: none; }
-#verdict p { margin: 4px 0; }
-#verdictHeadline { font-size: 24px; font-weight: bold; }
+#verdict[open] { display: flex; flex-direction: column; }
 #verdict.false { border-color: #ff6b5a; }
+#verdict p { margin: 4px 0; }
 #verdict h2 { font-size: 15px; margin: 10px 0 4px; }
+#verdictHeadline { margin: 0 0 6px; font-size: 22px; }
 #summary { margin: 0; padding-left: 20px; font-variant-numeric: tabular-nums; }
+#silent[hidden] { display: none; }
 #silent { display: flex; flex-direction: column; min-height: 0; }
+#silent h3 { font-size: 15px; margin: 10px 0 4px; }
 #silentList {
   overflow-y: auto;
   min-height: 3em;
@@ -81,6 +165,7 @@ html, body {
   columns: 3 8em;
   font-variant-numeric: tabular-nums;
 }
+#verdict .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
 
 .sr-only {
   position: absolute;
@@ -91,12 +176,22 @@ html, body {
   white-space: nowrap;
 }
 
+/* Touch screens get larger targets. */
+@media (pointer: coarse) {
+  button, select { min-height: 44px; }
+  input[type="checkbox"] { width: 22px; height: 22px; }
+}
+
 @media (max-width: 600px) {
-  #hud { top: 8px; left: 8px; width: calc(100% - 16px); max-height: calc(100% - 190px); }
+  #hud { top: 8px; left: 8px; width: calc(100% - 16px); max-height: calc(100% - 100px); }
   #panel { font-size: 12px; padding: 8px 10px; }
   #panel h1 { font-size: 15px; }
-  #controls { gap: 6px 8px; padding: 8px; }
-  #controls label { font-size: 12px; }
+  #controls { bottom: 12px; gap: 6px; padding: 8px; flex-wrap: nowrap; }
+  #controls button { padding: 0 10px; white-space: nowrap; }
+  #settingsButton span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } /* icon-only; the name stays for screen readers */
+  #play { min-width: 64px; }
+  .divider { display: none; }
+  #settings { inset: auto 8px 8px 8px; translate: none; width: auto; } /* bottom sheet over the bar */
   #verdictHeadline { font-size: 18px; }
   #verdictAssumption { display: none; }
 }

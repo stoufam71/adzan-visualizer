@@ -5,47 +5,70 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Adzan every minute?</title>
   <link rel="icon" href="data:," />
-  <link href="https://cesium.com/downloads/cesiumjs/releases/1.113/Build/Cesium/Widgets/widgets.css" rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
-  <script>
-    window.CESIUM_BASE_URL = "https://cesium.com/downloads/cesiumjs/releases/1.113/Build/Cesium/";
-  </script>
-  <script src="https://cesium.com/downloads/cesiumjs/releases/1.113/Build/Cesium/Cesium.js"></script>
+  <!-- Earth texture: fetched by three.js only after the scripts run, so start it now. crossorigin matches three.js's request. -->
+  <link rel="preload" as="image" href="vendor/earth-blue-marble.jpg" crossorigin="anonymous" />
+  <!-- Sets window.Globe. Deferred, so it runs before app.js (deferred and module scripts run in document order);
+       if it fails to load, Globe stays undefined and app.js shows the load error. -->
+  <script defer src="vendor/globe.gl.min.js"></script>
   <script type="module" src="src/app.js"></script>
 </head>
 <body>
-  <div id="globe"></div>
+<main>
+  <div id="globe" role="img"></div>
 
   <div id="hud">
   <header id="panel">
     <h1 data-i18n="title"></h1>
     <p><span data-i18n="clockLabel"></span>: <strong id="clock"></strong></p>
     <p id="tally"></p>
-    <p id="assumption"></p>
-    <p id="spot"></p>
+    <details id="more">
+      <summary data-i18n="details"></summary>
+      <p id="legend"></p>
+      <p id="assumption"></p>
+      <p id="spot"></p>
+    </details>
     <p id="credit"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a></p>
   </header>
 
-  <section id="verdict" hidden>
-    <p id="verdictHeadline"></p>
+  <!-- Non-modal: opened with show() when the day ends, so the globe stays usable. -->
+  <dialog id="verdict" aria-labelledby="verdictHeadline">
+    <h2 id="verdictHeadline"></h2>
     <p id="verdictLongest"></p>
     <h2 data-i18n="summaryHeading"></h2>
     <ul id="summary"></ul>
     <p id="verdictAssumption"></p>
     <div id="silent">
-      <h2 data-i18n="silentMinutesHeading"></h2>
+      <h3 data-i18n="silentMinutesHeading"></h3>
       <ul id="silentList"></ul>
     </div>
-  </section>
+    <form method="dialog" class="actions">
+      <button value="again" class="primary" data-i18n="playAgain"></button>
+      <button value="" autofocus data-i18n="close"></button>
+    </form>
+  </dialog>
   </div>
 
   <p id="loading" data-i18n="loading" hidden></p>
   <p id="verdictLive" class="sr-only" aria-live="polite"></p>
 
-  <nav id="controls">
-    <button id="play" type="button"></button>
+  <div id="controls">
+    <button id="play" type="button" class="primary"></button>
     <button id="reset" type="button" data-i18n="reset"></button>
-    <label><span data-i18n="speed"></span>
+    <button id="showVerdict" type="button" data-i18n="showVerdict" hidden></button>
+    <span class="divider" aria-hidden="true"></span>
+    <button id="settingsButton" type="button" popovertarget="settings">
+      <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12" /><circle cx="16" cy="6" r="2" /><circle cx="10" cy="12" r="2" /><circle cx="18" cy="18" r="2" />
+      </svg>
+      <span data-i18n="settings"></span>
+    </button>
+  </div>
+
+  <!-- Non-modal settings panel: a popover, so Esc, a click outside and focus return come from the browser. -->
+  <dialog id="settings" popover aria-labelledby="settingsTitle">
+    <h2 id="settingsTitle" data-i18n="settings"></h2>
+    <label for="speed"><span data-i18n="speed"></span>
       <select id="speed">
         <option value="60">60×</option>
         <option value="240">240×</option>
@@ -53,25 +76,28 @@
         <option value="960">960×</option>
       </select>
     </label>
-    <label><span data-i18n="placeSet"></span>
+    <label for="set"><span data-i18n="placeSet"></span>
       <select id="set">
         <option value="mosques" data-i18n="setMosques" selected></option>
         <option value="grid" data-i18n="setGrid"></option>
       </select>
     </label>
-    <label id="spacingLabel"><span data-i18n="gridSpacing"></span>
+    <label id="spacingLabel" for="spacing"><span data-i18n="gridSpacing"></span>
       <select id="spacing">
         <option value="2" selected>2°</option>
         <option value="5">5°</option>
         <option value="10">10°</option>
       </select>
     </label>
-    <label><span data-i18n="language"></span>
+    <label for="sun"><span data-i18n="sun"></span><input id="sun" type="checkbox" checked /></label>
+    <label for="lang"><span data-i18n="language"></span>
       <select id="lang">
         <option value="en">English</option>
         <option value="id">Bahasa Indonesia</option>
       </select>
     </label>
-  </nav>
+    <button type="button" class="close" popovertarget="settings" popovertargetaction="hide" data-i18n="close"></button>
+  </dialog>
+</main>
 </body>
 </html>

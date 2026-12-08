@@ -6,7 +6,7 @@ const prayers = {
 };
 const locale = { en: 'en-US', id: 'id-ID' };
 const num = (lang, n) => n.toLocaleString(locale[lang]);
-const prayerName = (lang, p) => prayers[lang][String(p).toLowerCase()] ?? String(p);
+export const prayerName = (lang, p) => prayers[lang][String(p).toLowerCase()] ?? String(p);
 const minutes = (lang, n) => (lang === 'id' ? `${num(lang, n)} menit` : `${num(lang, n)} ${n === 1 ? 'minute' : 'minutes'}`);
 const diffList = (lang, diffs) =>
   diffs.map((d) => `${d.city} ${prayerName(lang, d.prayer)} (${minutes(lang, d.minutes)})`).join(', ');
@@ -19,6 +19,13 @@ export const translations = {
     reset: 'Reset',
     speed: 'Speed',
     gridSpacing: 'Grid spacing',
+    sun: 'Sunlight',
+    details: 'Legend and details',
+    close: 'Close',
+    playAgain: 'Play again',
+    showVerdict: 'Show result',
+    settings: 'Settings',
+    globeLabel: 'Globe showing where adzan is being called at the simulated time',
     language: 'Language',
     clockLabel: 'Simulated time',
     utcTime: 'UTC',
@@ -53,6 +60,13 @@ export const translations = {
     reset: 'Atur ulang',
     speed: 'Kecepatan',
     gridSpacing: 'Jarak grid',
+    sun: 'Cahaya matahari',
+    details: 'Legenda dan rincian',
+    close: 'Tutup',
+    playAgain: 'Putar lagi',
+    showVerdict: 'Lihat hasil',
+    settings: 'Pengaturan',
+    globeLabel: 'Globe yang menunjukkan di mana adzan berkumandang pada waktu simulasi',
     language: 'Bahasa',
     clockLabel: 'Waktu simulasi',
     utcTime: 'UTC',
