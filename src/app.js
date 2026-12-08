@@ -8,6 +8,10 @@ import { spotCheck } from './spot-check.js';
 import { defaultLanguage, prayerName, t } from './i18n.js';
 import { createGlobe, PRAYER_RGB } from './globe.js';
 import { createClock, DAY_MINUTES } from './playback.js';
+import { inject } from '@vercel/analytics';
+
+// Initialize Vercel Web Analytics
+inject();
 
 // Popover is newer than the rest of the page's APIs; the polyfill applies itself and loads only where it's missing.
 if (!Object.hasOwn(HTMLElement.prototype, 'popover')) await import('../vendor/popover-polyfill.min.js');
