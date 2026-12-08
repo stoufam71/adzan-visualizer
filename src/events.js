@@ -48,16 +48,16 @@ export function buildEvents(places, { date, t0 }) {
 
 /**
  * Same result as buildEvents, built `slice` places at a time with `await pause()` between slices,
- * so a page can paint while large place sets build. keepEvents false returns counts only.
+ * so a page can paint while large place sets build.
  */
-export async function buildEventsSliced(places, day, { slice = 5000, pause, keepEvents = true }) {
+export async function buildEventsSliced(places, day, { slice = 5000, pause }) {
   const events = [];
   const counts = new Uint16Array(1440);
   for (let i = 0; i < places.length; i += slice) {
     if (i > 0) await pause();
     const part = buildEvents(places.slice(i, i + slice), day);
     for (let k = 0; k < counts.length; k++) counts[k] += part.counts[k];
-    if (keepEvents) for (const e of part.events) events.push(e);
+    for (const e of part.events) events.push(e);
   }
   events.sort((a, b) => a.time - b.time); // stable, so equal times keep place order as in buildEvents
   return { events, counts };

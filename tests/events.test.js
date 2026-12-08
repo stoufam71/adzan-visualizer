@@ -75,12 +75,6 @@ test('sliced building pauses once between each pair of slices and not after the 
   assert.equal(pauses, 2);
 });
 
-test('counts-only mode returns the same counts and no events', async () => {
-  const { events, counts } = await buildEventsSliced(places, day, { slice: 2, pause: noPause, keepEvents: false });
-  assert.deepEqual(counts, buildEvents(places, day).counts);
-  assert.deepEqual(events, []);
-});
-
 test('AE5: sliced building drops a place at 67N 20E in December', async () => {
   assert.equal((await buildEventsSliced([{ lat: 67, lon: 20 }], day, { pause: noPause })).events.length, 0);
 });
