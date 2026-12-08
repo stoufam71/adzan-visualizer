@@ -5,12 +5,25 @@ import { subsolarPoint } from './sun.js';
 const RISE_MS = 500;
 const LIFE_MS = 2000;
 const EARTH_RADIUS_M = 6_371_000; // globe.gl altitudes are in Earth radii
-const LIGHT_ALT = 150_000 / EARTH_RADIUS_M; // short and thin (below), so neighbouring lights stay apart
+const SPIKE_HEIGHT_M = 300_000;
+const SPIKE_RADIUS_M = 25_000; // at the base; the cone narrows to a point and fades out towards its tip
 const FOLLOW_ALT = FOLLOW_ALTITUDE_M / EARTH_RADIUS_M;
 // Light colour per prayer as 'r,g,b': cool before dawn and after dusk, warm by day, pink at sunset.
 export const PRAYER_RGB = { fajr: '64,224,255', dhuhr: '255,235,59', asr: '255,152,0', maghrib: '255,79,163', isha: '167,139,250' };
 const MAX_LIGHTS = 1500; // more live lights than this cannot be drawn smoothly
 const EARTH_IMAGE = 'vendor/earth-blue-marble.jpg'; // NASA Blue Marble, public domain, from three-globe@2.45.7's examples; index.html preloads it
+
+// The Kaaba, as a small icon over Mecca. Clicks and drags pass through to the globe.
+function meccaMarker() {
+  const el = document.createElement('div');
+  el.className = 'mecca-marker';
+  el.innerHTML = `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+    <path d="M12 3 21 7v11l-9 4-9-4V7z" fill="#111" stroke="#d4af37" stroke-width="1.2" stroke-linejoin="round" />
+    <path d="M3 9.5 12 13.5 21 9.5" fill="none" stroke="#d4af37" stroke-width="1.6" />
+    <path d="M12 13.5V22" stroke="#d4af37" stroke-width="0.8" />
+  </svg>`;
+  return el;
+}
 
 /**
  * Creates the globe in the element with id `containerId`.
@@ -20,11 +33,9 @@ export function createGlobe(containerId) {
   const el = document.getElementById(containerId);
   const viewer = new window.Globe(el)
     .globeImageUrl(EARTH_IMAGE)
-    .pointLng('lon')
-    .pointAltitude('alt')
-    .pointColor('color')
-    .pointRadius(0.25) // degrees
-    .pointsTransitionDuration(0);
+    .htmlElementsData([MECCA])
+    .htmlLng('lon')
+    .htmlElement(meccaMarker);
   const fit = () => viewer.width(el.clientWidth).height(el.clientHeight);
   fit();
   let resizeFrame = 0; // one fit per frame, however many resize events arrive
@@ -58,33 +69,75 @@ export function createGlobe(containerId) {
     sunLight.position.set(p.x, p.y, p.z); // a directional light only uses the direction to its target, the origin
   }
 
-  let live = []; // { lat, lon, born, rgb, alt, color }
+  // Adzan lights are glowing cones. globe.gl does not expose its three.js, so the classes come from its own objects.
+  const scene = viewer.scene();
+  const anyMesh = scene.getObjectByProperty('isMesh', true);
+  const Mesh = anyMesh.constructor;
+  let BufferGeometry = anyMesh.geometry.constructor;
+  while (Object.getPrototypeOf(BufferGeometry).prototype?.setAttribute) BufferGeometry = Object.getPrototypeOf(BufferGeometry); // up from any subclass
+  const PhongMaterial = viewer.globeMaterial().constructor;
+  const unitsPerM = Math.hypot(...Object.values(viewer.getCoords(0, 0, 0))) / EARTH_RADIUS_M;
+
+  // Unit cone along +z: base ring of radius 1 at z = 0, opaque; apex at z = 1, transparent.
+  const SEGMENTS = 12;
+  const position = [{ x: 0, y: 0, z: 1 }];
+  const color = [1, 1, 1, 0];
+  const index = [];
+  for (let i = 0; i < SEGMENTS; i++) {
+    const a = (2 * Math.PI * i) / SEGMENTS;
+    position.push({ x: Math.cos(a), y: Math.sin(a), z: 0 });
+    color.push(1, 1, 1, 1);
+    index.push(0, 1 + i, 1 + ((i + 1) % SEGMENTS));
+  }
+  const spike = new BufferGeometry().setFromPoints(position);
+  const Float32Attribute = spike.attributes.position.constructor;
+  spike.setAttribute('color', new Float32Attribute(color, 4));
+  spike.setIndex(index);
+  spike.computeVertexNormals();
+  // Black diffuse and specular leave only the emissive colour, so sunlight never dims a light; additive blending
+  // (2) makes overlapping lights glow brighter, and the vertex alpha fades each cone towards its tip.
+  const newSpike = () => new Mesh(spike, new PhongMaterial({
+    color: 0, specular: 0, vertexColors: true, transparent: true, depthWrite: false, blending: 2, side: 2,
+  }));
+
+  let live = []; // { mesh, born }
+  const spare = []; // meshes of dead lights, reused so materials are never recompiled
 
   /** How many more lights may be raised now under the cap. */
   const freeLights = () => MAX_LIGHTS - live.length;
 
   /** Raises a light in the colour of `prayer` at {lat, lon}, born at real time nowMs. */
   function addLight({ lat, lon }, nowMs, prayer) {
-    const rgb = PRAYER_RGB[prayer];
-    live.push({ lat, lon, born: nowMs, rgb, alt: 0, color: `rgba(${rgb},1)` });
+    const mesh = spare.pop() ?? newSpike();
+    mesh.material.emissive.set(`rgb(${PRAYER_RGB[prayer]})`);
+    const p = viewer.getCoords(lat, lon, 0);
+    mesh.position.set(p.x, p.y, p.z);
+    mesh.lookAt(2 * p.x, 2 * p.y, 2 * p.z); // +z points straight up from the surface
+    mesh.scale.setScalar(0);
+    scene.add(mesh);
+    live.push({ mesh, born: nowMs });
+  }
+
+  function removeLight({ mesh }) {
+    scene.remove(mesh);
+    spare.push(mesh);
   }
 
   /** Animates live lights to real time nowMs (rise 0.5 s, gone by 2 s) and drops dead ones. */
   function advanceLights(nowMs = performance.now()) {
+    for (const l of live) if (nowMs - l.born >= LIFE_MS) removeLight(l);
     live = live.filter((l) => nowMs - l.born < LIFE_MS);
-    for (const l of live) {
-      const age = nowMs - l.born;
-      l.alt = LIGHT_ALT * Math.max(0.01, Math.min(1, age / RISE_MS));
-      // Alpha in tenths: three-globe makes one material per distinct colour string.
-      const alpha = age < RISE_MS ? 1 : Math.ceil(10 * (1 - (age - RISE_MS) / (LIFE_MS - RISE_MS))) / 10;
-      l.color = `rgba(${l.rgb},${alpha})`;
+    for (const { mesh, born } of live) {
+      const age = nowMs - born;
+      const r = SPIKE_RADIUS_M * unitsPerM;
+      mesh.scale.set(r, r, SPIKE_HEIGHT_M * unitsPerM * Math.max(0.01, Math.min(1, age / RISE_MS)));
+      mesh.material.opacity = age < RISE_MS ? 1 : 1 - (age - RISE_MS) / (LIFE_MS - RISE_MS);
     }
-    viewer.pointsData(live);
   }
 
   function clearLights() {
+    live.forEach(removeLight);
     live = [];
-    viewer.pointsData(live);
   }
 
   // Canvas input feeds the follow state machine: pointer down/up (mouse and touch) and wheel.

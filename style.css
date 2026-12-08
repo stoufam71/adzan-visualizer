@@ -195,3 +195,7 @@ input[type="checkbox"] { width: 18px; height: 18px; margin: 0; cursor: pointer; 
   #verdictHeadline { font-size: 18px; }
   #verdictAssumption { display: none; }
 }
+
+/* Kaaba icon over Mecca: centred on the point, and never in the way of dragging the globe. */
+.mecca-marker { pointer-events: none; translate: 0 -50%; filter: drop-shadow(0 0 3px rgba(212, 175, 55, 0.8)); }
+.mecca-marker svg { display: block; }
