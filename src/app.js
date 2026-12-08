@@ -36,6 +36,7 @@ function renderPanel() {
 
 function renderVerdict() {
   const box = $('verdict');
+  $('showVerdict').hidden = !clock.ended; // stays visible while the dialog is open, so closing returns focus to it
   if (!clock.ended) return box.close(); // no-op when already closed
   const v = verdict(counts);
   const headline = v.allCovered ? t(lang, 'verdictTrue', DAY_MINUTES) : t(lang, 'verdictFalse', v.silentMinutes);
@@ -123,6 +124,7 @@ ui.play.addEventListener('click', () => {
   clock.playing = !clock.playing;
   render();
 });
+$('showVerdict').addEventListener('click', () => $('verdict').show()); // no-op if already open
 // The dialog's buttons close it through <form method="dialog">; returnValue says which one.
 $('verdict').addEventListener('close', () => {
   const again = $('verdict').returnValue === 'again';
