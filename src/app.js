@@ -91,6 +91,7 @@ function frame(now) {
   for (const e of crossed) globe.addLight(e.place, now);
   globe.advanceLights(now);
   globe.applyCamera(clock.minute, now); // keeps running while paused so the camera can ease back
+  globe.setSun(atMinute(clock.minute));
   if (ended) render();
   else if (Math.floor(clock.minute) !== shownMinute) renderPanel();
   requestAnimationFrame(frame);

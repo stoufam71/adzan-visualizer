@@ -1,5 +1,6 @@
 // globe.gl globe, green adzan lights and the sun-following camera. Uses the global `Globe`, set by index.html from the CDN.
 import { MECCA, FOLLOW_ALTITUDE_M, targetLongitude, followState, lerpAngleDeg } from './camera-follow.js';
+import { subsolarPoint } from './sun.js';
 
 const RISE_MS = 500;
 const LIFE_MS = 2000;
@@ -10,7 +11,7 @@ const EARTH_IMAGE = 'https://cdn.jsdelivr.net/npm/three-globe@2.45.7/example/img
 
 /**
  * Creates the globe in the element with id `containerId`.
- * Returns { viewer, addLight, advanceLights, clearLights, applyCamera }.
+ * Returns { viewer, addLight, advanceLights, clearLights, applyCamera, setSun }.
  */
 export function createGlobe(containerId) {
   const el = document.getElementById(containerId);
@@ -24,6 +25,27 @@ export function createGlobe(containerId) {
   const fit = () => viewer.width(el.clientWidth).height(el.clientHeight);
   fit();
   window.addEventListener('resize', fit);
+
+  // Sunlight: the scene's directional light shines from the subsolar point, and a patch to the globe's
+  // own shader dims its night side. The adzan lights use their own materials, so they stay bright at night.
+  const sunLight = viewer.lights().find((l) => l.isDirectionalLight);
+  const sunDir = { value: { x: 0, y: 1, z: 0 } }; // unit vector to the sun, world space
+  viewer.globeMaterial().onBeforeCompile = (shader) => {
+    shader.uniforms.sunDir = sunDir;
+    shader.vertexShader = 'varying vec3 vSunNormal;\n' + shader.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\nvSunNormal = normalize(mat3(modelMatrix) * normal);');
+    shader.fragmentShader = 'uniform vec3 sunDir;\nvarying vec3 vSunNormal;\n' + shader.fragmentShader.replace('#include <dithering_fragment>',
+      '#include <dithering_fragment>\ngl_FragColor.rgb *= mix(0.2, 1.0, smoothstep(-0.1, 0.1, dot(normalize(vSunNormal), sunDir)));');
+  };
+
+  /** Lights the globe as the sun does at `date`. */
+  function setSun(date) {
+    const { lat, lon } = subsolarPoint(date);
+    const p = viewer.getCoords(lat, lon, 0);
+    const r = Math.hypot(p.x, p.y, p.z);
+    sunDir.value = { x: p.x / r, y: p.y / r, z: p.z / r };
+    sunLight.position.set(p.x, p.y, p.z); // a directional light only uses the direction to its target, the origin
+  }
 
   let live = []; // { lat, lon, born, alt, color }
 
@@ -89,5 +111,5 @@ export function createGlobe(containerId) {
   }
 
   viewer.pointOfView({ lat: MECCA.lat, lng: MECCA.lon, altitude: FOLLOW_ALT });
-  return { viewer, addLight, advanceLights, clearLights, applyCamera };
+  return { viewer, addLight, advanceLights, clearLights, applyCamera, setSun };
 }
