@@ -2,6 +2,8 @@
 
 It is often said that somewhere on Earth the adzan (call to prayer) is being called every minute of the day. This web app tests that claim. It plays one day on a 3D globe, starting at Fajr in Mecca. Each time a place's prayer time arrives, a light in that prayer's colour rises from it. At the end of the day the app gives a verdict: TRUE if every one of the 1,440 minutes had at least one adzan somewhere, otherwise FALSE with the silent minutes listed.
 
+**Live:** https://stoufam71.github.io/adzan-visualizer/
+
 ![The globe while playing: Fajr lights moving across Europe and Africa](docs/preview-playing.png)
 
 ![The end-of-day verdict for every place set](docs/preview-verdict.png)
@@ -36,6 +38,10 @@ npm test
 ```
 
 Uses Node's built-in test runner; there are no dependencies to install.
+
+## Deploy
+
+`.github/workflows/pages.yml` runs the tests and publishes the page to GitHub Pages on every push to `main`. It needs a one-time setting in the repository: **Settings → Pages → Source: GitHub Actions**.
 
 ## Mosque data
 
