@@ -5,7 +5,7 @@ import { subsolarPoint } from './sun.js';
 const RISE_MS = 500;
 const LIFE_MS = 2000;
 const EARTH_RADIUS_M = 6_371_000; // globe.gl altitudes are in Earth radii
-const LIGHT_ALT = 400_000 / EARTH_RADIUS_M;
+const LIGHT_ALT = 150_000 / EARTH_RADIUS_M; // short and thin (below), so neighbouring lights stay apart
 const FOLLOW_ALT = FOLLOW_ALTITUDE_M / EARTH_RADIUS_M;
 // Light colour per prayer as 'r,g,b': cool before dawn and after dusk, warm by day, pink at sunset.
 export const PRAYER_RGB = { fajr: '64,224,255', dhuhr: '255,235,59', asr: '255,152,0', maghrib: '255,79,163', isha: '167,139,250' };
@@ -23,7 +23,7 @@ export function createGlobe(containerId) {
     .pointLng('lon')
     .pointAltitude('alt')
     .pointColor('color')
-    .pointRadius(0.6)
+    .pointRadius(0.25) // degrees
     .pointsTransitionDuration(0);
   const fit = () => viewer.width(el.clientWidth).height(el.clientHeight);
   fit();
